@@ -15,14 +15,22 @@ import { FONTS } from '../theme/typography';
 import { useI18n } from '../i18n';
 import { useRouge } from '../context/RougeContext';
 import { matchLookStepWithBag } from '../utils/bagMatcher';
-import {
-  formatAlternativeLabel,
-  selectAlternativesForLook,
-  type ProductAlternative,
-} from '../data/productAlternatives';
 import { GradientButton } from '../components/GradientButton';
 
 type StepFilter = 'all' | 'missing' | 'owned';
+
+function getStepOrder(step: LookStep): number {
+  if (step.category === 'base') return 1;
+  if (step.category === 'highlighter_bronzer' && step.shadeKey.startsWith('shade_contour_')) {
+    return 2;
+  }
+  if (step.category === 'blush') return 3;
+  if (step.category === 'eyeshadow') return 4;
+  if (step.category === 'eye_liner_mascara') return 5;
+  if (step.category === 'highlighter_bronzer') return 6;
+  if (step.category === 'lip') return 7;
+  return 8;
+}
 
 interface LookResultScreenProps {
   result: LookAnalysisResult;
@@ -57,15 +65,15 @@ export const LookResultScreen: React.FC<LookResultScreenProps> = ({
   const saved = isEntrySaved(result.id);
 
   const enrichedSteps = useMemo(() => {
-    const alternativePairs = selectAlternativesForLook(result);
-    return result.steps.map((step, idx) => ({
+    const ordered = [...result.steps].sort((a, b) => getStepOrder(a) - getStepOrder(b));
+    return ordered.map((step, idx) => ({
       step,
+      stepNumber: idx + 1,
       match: preferences.autoBagMatch
         ? matchLookStepWithBag(step, bagItems)
         : null,
-      alternatives: alternativePairs[idx],
     }));
-  }, [result, bagItems, preferences.autoBagMatch]);
+  }, [result.steps, bagItems, preferences.autoBagMatch]);
 
   const ownedCount = enrichedSteps.filter((s) => s.match !== null).length;
   const missingCount = enrichedSteps.length - ownedCount;
@@ -82,8 +90,8 @@ export const LookResultScreen: React.FC<LookResultScreenProps> = ({
     onShowToast(nowSaved ? t('saved_saved_toast') : t('saved_removed_toast'));
   };
 
-  const handleAddAlternativeToBag = (step: LookStep, alt: ProductAlternative) => {
-    const name = formatAlternativeLabel(alt);
+  const handleAddShadeToBag = (step: LookStep) => {
+    const name = t(step.shadeKey);
     const added = addBagItems([
       {
         id: `bag_${Date.now()}_${step.id}_${Math.random().toString(36).slice(2, 5)}`,
@@ -256,9 +264,12 @@ export const LookResultScreen: React.FC<LookResultScreenProps> = ({
           })}
         </View>
 
-        {/* Section Heading requested by user */}
+        {/* Step-by-Step Recipe Heading */}
         <Text style={styles.sectionHeading}>
-          {t('look_alternatives_heading')}
+          {t('look_recipe_steps')}
+        </Text>
+        <Text style={styles.sectionIntro}>
+          {t('look_recipe_intro')}
         </Text>
 
         {visibleSteps.length === 0 ? (
@@ -267,13 +278,17 @@ export const LookResultScreen: React.FC<LookResultScreenProps> = ({
           </View>
         ) : (
           <View style={styles.stepsWrap}>
-            {visibleSteps.map(({ step, match, alternatives }) => {
+            {visibleSteps.map(({ step, stepNumber, match }) => {
               const isOwned = match !== null;
-              const [primaryAlt, secondaryAlt] = alternatives;
               return (
                 <View key={step.id} style={styles.stepCard}>
-                  {/* Category + Shade Header */}
+                  {/* Step Number + Category + Shade Header */}
                   <View style={styles.stepTop}>
+                    <View style={styles.stepNumberPill}>
+                      <Text style={styles.stepNumberText}>
+                        {String(stepNumber).padStart(2, '0')}
+                      </Text>
+                    </View>
                     <View
                       style={[
                         styles.stepSwatch,
@@ -319,78 +334,24 @@ export const LookResultScreen: React.FC<LookResultScreenProps> = ({
                     </View>
                   </View>
 
-                  <Text style={styles.stepTip}>{t(step.tipKey)}</Text>
-
-                  {/* Brand / Product / Shade Alternatives Box */}
-                  <View style={styles.altBox}>
-                    <View style={styles.altRow}>
-                      <View style={styles.altDetails}>
-                        <Text style={styles.altBrand}>{primaryAlt.brand}</Text>
-                        <Text style={styles.altProduct}>
-                          {primaryAlt.productName}
-                        </Text>
-                        <Text style={styles.altShade}>
-                          {t('look_alt_shade_label')}:{' '}
-                          <Text style={styles.altShadeValue}>
-                            {primaryAlt.shade}
-                          </Text>
-                        </Text>
-                      </View>
-                      {!isOwned ? (
-                        <Pressable
-                          onPress={() =>
-                            handleAddAlternativeToBag(step, primaryAlt)
-                          }
-                          style={({ pressed }) => [
-                            styles.altAddChip,
-                            pressed && styles.pressed,
-                          ]}
-                          accessibilityRole="button"
-                          accessibilityLabel={t('common_add_to_bag')}
-                        >
-                          <Ionicons
-                            name="add"
-                            size={16}
-                            color={COLORS.ctaStart}
-                          />
-                        </Pressable>
-                      ) : null}
+                  {/* Detailed Step-by-Step How-To Guide */}
+                  <View
+                    style={[
+                      styles.guideBox,
+                      { borderLeftColor: step.colorHex },
+                    ]}
+                  >
+                    <View style={styles.guideLabelRow}>
+                      <Ionicons
+                        name="brush-outline"
+                        size={13}
+                        color={COLORS.ctaMid}
+                      />
+                      <Text style={styles.guideLabel}>
+                        {t('look_howto_label')}
+                      </Text>
                     </View>
-
-                    <View style={styles.altDivider} />
-
-                    <View style={styles.altRow}>
-                      <View style={styles.altDetails}>
-                        <Text style={styles.altMoreLabel}>
-                          {t('look_alt_more_label')}
-                        </Text>
-                        <Text style={styles.altSecondaryText}>
-                          <Text style={styles.altSecondaryBrand}>
-                            {secondaryAlt.brand}
-                          </Text>{' '}
-                          {secondaryAlt.productName} — {secondaryAlt.shade}
-                        </Text>
-                      </View>
-                      {!isOwned ? (
-                        <Pressable
-                          onPress={() =>
-                            handleAddAlternativeToBag(step, secondaryAlt)
-                          }
-                          style={({ pressed }) => [
-                            styles.altAddChipSubtle,
-                            pressed && styles.pressed,
-                          ]}
-                          accessibilityRole="button"
-                          accessibilityLabel={t('common_add_to_bag')}
-                        >
-                          <Ionicons
-                            name="add"
-                            size={15}
-                            color={COLORS.brandText}
-                          />
-                        </Pressable>
-                      ) : null}
-                    </View>
+                    <Text style={styles.guideText}>{t(step.tipKey)}</Text>
                   </View>
 
                   {isOwned ? (
@@ -406,9 +367,7 @@ export const LookResultScreen: React.FC<LookResultScreenProps> = ({
                     </View>
                   ) : (
                     <Pressable
-                      onPress={() =>
-                        handleAddAlternativeToBag(step, primaryAlt)
-                      }
+                      onPress={() => handleAddShadeToBag(step)}
                       style={({ pressed }) => [
                         styles.addStepBtn,
                         pressed && styles.pressed,
@@ -424,17 +383,6 @@ export const LookResultScreen: React.FC<LookResultScreenProps> = ({
             })}
           </View>
         )}
-
-        {/* Subtle Legal / Non-affiliation Disclaimer */}
-        <View style={styles.disclaimerBox}>
-          <Ionicons
-            name="information-circle-outline"
-            size={15}
-            color={COLORS.textMuted}
-            style={styles.disclaimerIcon}
-          />
-          <Text style={styles.disclaimerText}>{t('brand_disclaimer')}</Text>
-        </View>
 
         <View style={styles.footerBtns}>
           <GradientButton
@@ -666,7 +614,14 @@ const styles = StyleSheet.create({
     fontSize: 22,
     lineHeight: 28,
     color: COLORS.textPrimary,
-    marginBottom: 12,
+    marginBottom: 6,
+  },
+  sectionIntro: {
+    fontFamily: FONTS.sansRegular,
+    fontSize: 13.5,
+    lineHeight: 20,
+    color: COLORS.textSecondary,
+    marginBottom: 14,
   },
   emptyBox: {
     backgroundColor: COLORS.cardBg,
@@ -695,8 +650,25 @@ const styles = StyleSheet.create({
   stepTop: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 10,
     marginBottom: 10,
+  },
+  stepNumberPill: {
+    minWidth: 30,
+    height: 30,
+    borderRadius: 15,
+    paddingHorizontal: 7,
+    backgroundColor: 'rgba(240, 215, 201, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(240, 215, 201, 0.28)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  stepNumberText: {
+    fontFamily: FONTS.sansSemiBold,
+    fontSize: 12,
+    color: COLORS.ctaStart,
   },
   stepSwatch: {
     width: 44,
@@ -727,7 +699,7 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     alignItems: 'center',
     gap: 8,
-    marginBottom: 10,
+    marginBottom: 12,
   },
   statusBadge: {
     flexDirection: 'row',
@@ -770,95 +742,34 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: COLORS.textMuted,
   },
-  stepTip: {
-    fontFamily: FONTS.sansRegular,
-    fontSize: 13,
-    lineHeight: 19,
-    color: COLORS.textSecondary,
-    marginBottom: 12,
-  },
-  altBox: {
+  guideBox: {
     backgroundColor: COLORS.inputBg,
     borderRadius: 16,
     borderWidth: 1,
     borderColor: 'rgba(229, 187, 173, 0.16)',
-    padding: 13,
+    borderLeftWidth: 3.5,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
     marginBottom: 12,
   },
-  altRow: {
+  guideLabelRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 6,
+    marginBottom: 6,
   },
-  altDetails: {
-    flex: 1,
-  },
-  altBrand: {
+  guideLabel: {
     fontFamily: FONTS.sansSemiBold,
-    fontSize: 11.5,
-    letterSpacing: 0.4,
+    fontSize: 10.5,
+    letterSpacing: 1.1,
     color: COLORS.ctaMid,
-    marginBottom: 2,
+    textTransform: 'uppercase',
   },
-  altProduct: {
-    fontFamily: FONTS.sansSemiBold,
-    fontSize: 14.5,
+  guideText: {
+    fontFamily: FONTS.sansRegular,
+    fontSize: 13.5,
     lineHeight: 20,
     color: COLORS.textPrimary,
-  },
-  altShade: {
-    fontFamily: FONTS.sansRegular,
-    fontSize: 12.5,
-    lineHeight: 17,
-    color: COLORS.textSecondary,
-    marginTop: 2,
-  },
-  altShadeValue: {
-    fontFamily: FONTS.sansMedium,
-    color: COLORS.brandText,
-  },
-  altDivider: {
-    height: 1,
-    backgroundColor: COLORS.divider,
-    marginVertical: 10,
-  },
-  altMoreLabel: {
-    fontFamily: FONTS.sansMedium,
-    fontSize: 10.5,
-    color: COLORS.textMuted,
-    marginBottom: 2,
-  },
-  altSecondaryText: {
-    fontFamily: FONTS.sansRegular,
-    fontSize: 12.5,
-    lineHeight: 18,
-    color: COLORS.textSecondary,
-  },
-  altSecondaryBrand: {
-    fontFamily: FONTS.sansSemiBold,
-    color: COLORS.brandText,
-  },
-  altAddChip: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: COLORS.secondaryBg,
-    borderWidth: 1,
-    borderColor: COLORS.secondaryBorder,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-  altAddChipSubtle: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: COLORS.iconCircleBg,
-    borderWidth: 1,
-    borderColor: COLORS.iconCircleBorder,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
   },
   matchNote: {
     flexDirection: 'row',
@@ -892,28 +803,6 @@ const styles = StyleSheet.create({
     fontSize: 13.5,
     color: COLORS.ctaStart,
     textAlign: 'center',
-  },
-  disclaimerBox: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 8,
-    backgroundColor: 'rgba(45, 14, 24, 0.55)',
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(229, 187, 173, 0.12)',
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    marginTop: 18,
-  },
-  disclaimerIcon: {
-    marginTop: 1,
-  },
-  disclaimerText: {
-    flex: 1,
-    fontFamily: FONTS.sansRegular,
-    fontSize: 11.5,
-    lineHeight: 17,
-    color: COLORS.textMuted,
   },
   footerBtns: {
     gap: 12,

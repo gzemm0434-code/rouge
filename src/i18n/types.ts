@@ -135,6 +135,8 @@ export interface TranslationDictionary {
   look_status_missing: string;
   look_matched_with: string;
   look_recipe_steps: string;
+  look_recipe_intro: string;
+  look_howto_label: string;
   look_alternatives_heading: string;
   look_alt_brand_label: string;
   look_alt_shade_label: string;
