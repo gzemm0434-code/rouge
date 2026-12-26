@@ -166,5 +166,5 @@ export type AnalyzeMode = 'look' | 'undertone';
 export type ActiveRoute =
   | { name: 'tabs' }
   | { name: 'settings' }
-  | { name: 'look_result'; result: LookAnalysisResult; returnTab: MainTab }
-  | { name: 'undertone_result'; result: UndertoneAnalysisResult; returnTab: MainTab };
+  | { name: 'look_result'; result: LookAnalysisResult; returnTo: MainTab | 'settings' }
+  | { name: 'undertone_result'; result: UndertoneAnalysisResult; returnTo: MainTab | 'settings' };

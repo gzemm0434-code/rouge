@@ -24,6 +24,7 @@ export const tr: TranslationDictionary = {
   common_add_to_bag: '+ Çantama Ekle',
   common_preview_sample: 'Örnek Önizle',
   common_try_gallery: 'Galeriden Seç',
+  common_open_settings: 'Ayarları Aç',
   common_all: 'Tümü',
   common_clear: 'Temizle',
   common_search_language: 'Dil veya ülke ara...',

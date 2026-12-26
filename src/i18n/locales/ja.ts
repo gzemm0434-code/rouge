@@ -22,6 +22,7 @@ export const ja: TranslationDictionary = {
   common_add_to_bag: '+ ポーチに追加',
   common_preview_sample: 'サンプルを見る',
   common_try_gallery: '写真から選ぶ',
+  common_open_settings: '設定を開く',
   common_all: 'すべて',
   common_clear: '消去',
   common_search_language: '言語や地域を検索...',

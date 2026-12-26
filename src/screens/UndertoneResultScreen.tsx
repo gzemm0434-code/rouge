@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Image,
   Pressable,
@@ -35,6 +35,12 @@ export const UndertoneResultScreen: React.FC<UndertoneResultScreenProps> = ({
   const [selectedSwatch, setSelectedSwatch] = useState<PaletteSwatch | null>(
     result.lipPalette[0] ?? null
   );
+  const [imgError, setImgError] = useState(false);
+
+  useEffect(() => {
+    setSelectedSwatch(result.lipPalette[0] ?? null);
+    setImgError(false);
+  }, [result.id]);
 
   const saved = isEntrySaved(result.id);
 
@@ -61,9 +67,9 @@ export const UndertoneResultScreen: React.FC<UndertoneResultScreenProps> = ({
         createdAt: new Date().toISOString(),
       },
     ]);
-    if (added > 0) {
+    if (added.length > 0) {
       triggerHaptic('success');
-      onShowToast(t('bag_added_one_toast', { name }));
+      onShowToast(t('bag_added_one_toast', { name: added[0].name }));
     } else {
       triggerHaptic('warning');
       onShowToast(t('bag_duplicate_toast'));
@@ -134,8 +140,12 @@ export const UndertoneResultScreen: React.FC<UndertoneResultScreenProps> = ({
         {/* Hero Undertone Card */}
         <View style={styles.heroCard}>
           <View style={styles.heroTop}>
-            {result.imageUri ? (
-              <Image source={{ uri: result.imageUri }} style={styles.heroPhoto} />
+            {result.imageUri && !imgError ? (
+              <Image
+                source={{ uri: result.imageUri }}
+                style={styles.heroPhoto}
+                onError={() => setImgError(true)}
+              />
             ) : (
               <View
                 style={[

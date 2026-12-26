@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
+  Linking,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -56,7 +57,8 @@ export const AnalyzeScreen: React.FC<AnalyzeScreenProps> = ({
     title: string;
     body: string;
     allowGallery: boolean;
-  }>({ visible: false, title: '', body: '', allowGallery: false });
+    canOpenSettings: boolean;
+  }>({ visible: false, title: '', body: '', allowGallery: false, canOpenSettings: false });
 
   const processImage = async (uri: string) => {
     setAnalyzing(true);
@@ -77,6 +79,7 @@ export const AnalyzeScreen: React.FC<AnalyzeScreenProps> = ({
         title: t('analysis_error_title'),
         body: t('analysis_error_body'),
         allowGallery: true,
+        canOpenSettings: false,
       });
     } finally {
       setAnalyzing(false);
@@ -93,6 +96,11 @@ export const AnalyzeScreen: React.FC<AnalyzeScreenProps> = ({
     }
   };
 
+  const handleOpenDeviceSettings = () => {
+    setModalState((prev) => ({ ...prev, visible: false }));
+    Linking.openSettings().catch(() => undefined);
+  };
+
   const handlePickGallery = async () => {
     triggerHaptic('light');
     setModalState((prev) => ({ ...prev, visible: false }));
@@ -104,6 +112,7 @@ export const AnalyzeScreen: React.FC<AnalyzeScreenProps> = ({
           title: t('perm_gallery_title'),
           body: t('perm_gallery_body'),
           allowGallery: false,
+          canOpenSettings: perm.canAskAgain === false,
         });
         return;
       }
@@ -121,6 +130,7 @@ export const AnalyzeScreen: React.FC<AnalyzeScreenProps> = ({
         title: t('perm_gallery_title'),
         body: t('perm_gallery_body'),
         allowGallery: false,
+        canOpenSettings: false,
       });
     }
   };
@@ -135,6 +145,7 @@ export const AnalyzeScreen: React.FC<AnalyzeScreenProps> = ({
           title: t('perm_camera_title'),
           body: t('perm_camera_body'),
           allowGallery: true,
+          canOpenSettings: perm.canAskAgain === false,
         });
         return;
       }
@@ -155,6 +166,7 @@ export const AnalyzeScreen: React.FC<AnalyzeScreenProps> = ({
         title: t('perm_camera_title'),
         body: t('perm_camera_body'),
         allowGallery: true,
+        canOpenSettings: false,
       });
     }
   };
@@ -308,12 +320,20 @@ export const AnalyzeScreen: React.FC<AnalyzeScreenProps> = ({
         body={modalState.body}
         confirmLabel={t('common_preview_sample')}
         secondaryActionLabel={
-          modalState.allowGallery ? t('common_try_gallery') : undefined
+          modalState.canOpenSettings
+            ? t('common_open_settings')
+            : modalState.allowGallery
+            ? t('common_try_gallery')
+            : undefined
         }
         cancelLabel={t('common_cancel')}
         onConfirm={openSample}
         onSecondaryAction={
-          modalState.allowGallery ? handlePickGallery : undefined
+          modalState.canOpenSettings
+            ? handleOpenDeviceSettings
+            : modalState.allowGallery
+            ? handlePickGallery
+            : undefined
         }
         onCancel={() => setModalState((prev) => ({ ...prev, visible: false }))}
       />

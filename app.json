@@ -26,6 +26,14 @@
         "CFBundleAllowMixedLocalizations": true,
         "NSCameraUsageDescription": "ROUGE uses your camera to analyze makeup looks, check your skin undertone in daylight, and scan product labels for your makeup bag.",
         "NSPhotoLibraryUsageDescription": "ROUGE accesses your photo library so you can select makeup look references and daylight selfies for color analysis."
+      },
+      "privacyManifests": {
+        "NSPrivacyAccessedAPITypes": [
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryUserDefaults",
+            "NSPrivacyAccessedAPITypeReasons": ["CA92.1"]
+          }
+        ]
       }
     },
     "android": {
@@ -51,8 +59,9 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "ROUGE accesses your photos to analyze makeup looks and skin undertones.",
-          "cameraPermission": "ROUGE uses your camera to capture looks, selfies, and makeup product labels."
+          "photosPermission": "ROUGE accesses your photo library so you can select makeup look references and daylight selfies for color analysis.",
+          "cameraPermission": "ROUGE uses your camera to analyze makeup looks, check your skin undertone in daylight, and scan product labels for your makeup bag.",
+          "microphonePermission": false
         }
       ]
     ]

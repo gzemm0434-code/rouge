@@ -138,12 +138,28 @@ if (!fs.existsSync(appJsonPath)) {
   if (expo.android?.package !== 'com.rouge.app') {
     fail(`app.json expo.android.package must be 'com.rouge.app', got '${expo.android?.package}'`);
   }
+  const pickerPlugin = (expo.plugins ?? []).find(
+    (p) => Array.isArray(p) && p[0] === 'expo-image-picker'
+  );
+  if (!pickerPlugin || pickerPlugin[1]?.microphonePermission !== false) {
+    fail("app.json expo-image-picker plugin must explicitly set microphonePermission: false");
+  }
+  if (!expo.ios?.privacyManifests?.NSPrivacyAccessedAPITypes?.length) {
+    fail('app.json expo.ios.privacyManifests.NSPrivacyAccessedAPITypes is missing');
+  }
 }
 
-// 5. Verify eas.json in root alongside package.json, all profiles buildType: "apk"
+// 5. Verify eas.json in root alongside package.json, all profiles buildType: "apk", no unused react-native-svg
 const easJsonPath = path.join(root, 'eas.json');
 const pkgJsonPath = path.join(root, 'package.json');
-if (!fs.existsSync(pkgJsonPath)) fail('Missing package.json in root');
+if (!fs.existsSync(pkgJsonPath)) {
+  fail('Missing package.json in root');
+} else {
+  const pkgJson = JSON.parse(fs.readFileSync(pkgJsonPath, 'utf8'));
+  if (pkgJson.dependencies?.['react-native-svg'] || pkgJson.devDependencies?.['react-native-svg']) {
+    fail('package.json still lists unused react-native-svg dependency');
+  }
+}
 if (!fs.existsSync(easJsonPath)) {
   fail('Missing eas.json in root alongside package.json');
 } else {
@@ -163,7 +179,23 @@ if (!fs.existsSync(easJsonPath)) {
       fail(`eas.json build.${prof}.android.buildType must be 'apk', got '${bt}'`);
     }
   }
+  if (easJson.build?.production?.cache) {
+    fail('eas.json build.production should not contain legacy cache settings');
+  }
 }
+
+// 5b. Verify CNG hygiene (.gitignore & no leftover ios/ or Podfile.lock)
+const gitignorePath = path.join(root, '.gitignore');
+if (!fs.existsSync(gitignorePath)) {
+  fail('Missing .gitignore');
+} else {
+  const gi = fs.readFileSync(gitignorePath, 'utf8');
+  for (const entry of ['ios/', 'android/', 'Podfile.lock']) {
+    if (!gi.includes(entry)) fail(`.gitignore must include '${entry}'`);
+  }
+}
+if (fs.existsSync(path.join(root, 'ios'))) fail('Leftover ios/ directory exists in project root');
+if (fs.existsSync(path.join(root, 'Podfile.lock'))) fail('Leftover Podfile.lock exists in project root');
 
 // 6. Verify PLAN.md exists and is non-empty
 const planPath = path.join(root, 'PLAN.md');
@@ -211,6 +243,19 @@ if (parsedBag.length !== 3) {
   }
 }
 
+const edgeCases = [
+  ['Gucci Blush', 'blush'],
+  ['Bobbi Brown Lip Gloss', 'lip'],
+  ['MAC Eyeshadow', 'eyeshadow'],
+  ['Safari Bronzer', 'highlighter_bronzer'],
+];
+for (const [label, expectedCat] of edgeCases) {
+  const got = bagMod.inferCategoryFromName(label).category;
+  if (got !== expectedCat) {
+    fail(`inferCategoryFromName('${label}') expected '${expectedCat}', got '${got}'`);
+  }
+}
+
 const sampleLook = colorMod.buildSampleLookAnalysis();
 const matchedBlush = bagMod.matchLookStepWithBag(
   sampleLook.steps.find((s) => s.category === 'blush'),
@@ -218,6 +263,14 @@ const matchedBlush = bagMod.matchLookStepWithBag(
 );
 if (!matchedBlush) {
   fail('matchLookStepWithBag failed to match blush step with peach blush in bag.');
+}
+
+const farMatch = bagMod.matchLookStepWithBag(
+  { id: 'far-lip', category: 'lip', finish: 'glossy', colorHex: '#F5D0C5', shadeKey: 'shade_lip_honey_nude', tipKey: 'tip_lip_gloss' },
+  [{ id: 'dark-lip', name: 'Deep Navy Lip', category: 'lip', finish: 'matte', colorHex: '#102030', createdAt: new Date().toISOString() }]
+);
+if (farMatch !== null) {
+  fail(`matchLookStepWithBag must return null for distant colors, got ${farMatch.name}`);
 }
 
 // 8. Assets exist
@@ -241,5 +294,5 @@ if (errors > 0) {
 }
 
 console.log(
-  `\nPASS: ${expectedLocales.length} locales (${baseKeys.length} keys each), zero Tier 1 wording, zero Alert.alert, app.json & eas.json verified, PLAN.md present, assets present, bag matcher & base64 unit tests passed!`
+  `\nPASS: ${expectedLocales.length} locales (${baseKeys.length} keys each), zero Tier 1 wording, zero Alert.alert, app.json & eas.json & CNG hygiene verified, PLAN.md present, assets present, bag matcher & base64 unit tests passed!`
 );

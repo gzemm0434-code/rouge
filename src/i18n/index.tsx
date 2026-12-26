@@ -63,6 +63,20 @@ interface I18nContextValue {
 
 const I18nContext = createContext<I18nContextValue | null>(null);
 
+export function translateFor(
+  code: LanguageCode,
+  key: TranslationKey,
+  params?: Record<string, string | number>
+): string {
+  const dict = DICTIONARIES[code] ?? en;
+  const template = dict[key] ?? en[key] ?? key;
+  if (!params) return template;
+  return Object.entries(params).reduce(
+    (acc, [paramKey, val]) => acc.replace(new RegExp(`\\{${paramKey}\\}`, 'g'), String(val)),
+    template
+  );
+}
+
 export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [language, setLanguageState] = useState<LanguageCode>('en');
 
@@ -92,15 +106,8 @@ export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const languageMeta = useMemo(() => getLanguageMeta(language), [language]);
 
   const t = useCallback(
-    (key: TranslationKey, params?: Record<string, string | number>) => {
-      const dict = DICTIONARIES[language] ?? en;
-      const template = dict[key] ?? en[key] ?? key;
-      if (!params) return template;
-      return Object.entries(params).reduce(
-        (acc, [paramKey, val]) => acc.replace(new RegExp(`\\{${paramKey}\\}`, 'g'), String(val)),
-        template
-      );
-    },
+    (key: TranslationKey, params?: Record<string, string | number>) =>
+      translateFor(language, key, params),
     [language]
   );
 

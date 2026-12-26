@@ -22,6 +22,7 @@ export const sv: TranslationDictionary = {
   common_add_to_bag: '+ Lägg i väskan',
   common_preview_sample: 'Visa exempel',
   common_try_gallery: 'Välj från galleri',
+  common_open_settings: 'Öppna inställningar',
   common_all: 'Alla',
   common_clear: 'Rensa',
   common_search_language: 'Sök språk eller region...',

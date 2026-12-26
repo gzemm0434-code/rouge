@@ -22,6 +22,7 @@ export const ko: TranslationDictionary = {
   common_add_to_bag: '+ 파우치에 추가',
   common_preview_sample: '샘플 보기',
   common_try_gallery: '갤러리에서 선택',
+  common_open_settings: '설정 열기',
   common_all: '전체',
   common_clear: '비우기',
   common_search_language: '언어 또는 지역 검색...',

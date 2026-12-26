@@ -22,6 +22,7 @@ export const nl: TranslationDictionary = {
   common_add_to_bag: '+ In mijn tas',
   common_preview_sample: 'Voorbeeld bekijken',
   common_try_gallery: 'Kies uit galerij',
+  common_open_settings: 'Instellingen openen',
   common_all: 'Alles',
   common_clear: 'Wissen',
   common_search_language: 'Zoek taal of regio...',

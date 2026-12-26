@@ -22,6 +22,7 @@ export const nb: TranslationDictionary = {
   common_add_to_bag: '+ Legg i vesken',
   common_preview_sample: 'Vis eksempel',
   common_try_gallery: 'Velg fra galleri',
+  common_open_settings: 'Åpne innstillinger',
   common_all: 'Alle',
   common_clear: 'Tøm',
   common_search_language: 'Søk språk eller region...',

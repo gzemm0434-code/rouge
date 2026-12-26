@@ -21,7 +21,7 @@ interface RougeContextValue {
   bagItems: BagItem[];
   savedEntries: SavedEntry[];
   preferences: AppPreferences;
-  addBagItems: (items: BagItem[]) => number;
+  addBagItems: (items: BagItem[]) => BagItem[];
   updateBagItem: (item: BagItem) => void;
   removeBagItem: (id: string) => void;
   clearBag: () => void;
@@ -97,7 +97,7 @@ export const RougeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   );
 
   const addBagItems = useCallback(
-    (incoming: BagItem[]): number => {
+    (incoming: BagItem[]): BagItem[] => {
       const existingNames = new Set(bagItems.map((item) => item.name.trim().toLocaleLowerCase()));
       const unique: BagItem[] = [];
       for (const item of incoming) {
@@ -106,11 +106,11 @@ export const RougeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         existingNames.add(key);
         unique.push(item);
       }
-      if (unique.length === 0) return 0;
+      if (unique.length === 0) return [];
       const next = [...unique, ...bagItems];
       setBagItems(next);
       persist(BAG_STORAGE_KEY, next);
-      return unique.length;
+      return unique;
     },
     [bagItems, persist]
   );

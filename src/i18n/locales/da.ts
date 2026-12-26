@@ -22,6 +22,7 @@ export const da: TranslationDictionary = {
   common_add_to_bag: '+ Tilføj til taske',
   common_preview_sample: 'Vis eksempel',
   common_try_gallery: 'Vælg fra galleri',
+  common_open_settings: 'Åbn indstillinger',
   common_all: 'Alle',
   common_clear: 'Ryd',
   common_search_language: 'Søg sprog eller region...',

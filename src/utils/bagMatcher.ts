@@ -9,26 +9,18 @@ import { hexToRgb } from './colorAnalysis';
 
 const CATEGORY_KEYWORDS: Array<{ category: MakeupCategory; words: string[]; defaultHex: string }> = [
   {
-    category: 'base',
-    words: [
-      'fondöten', 'fondoten', 'foundation', 'fit me', 'concealer', 'kapatıcı', 'kapatici',
-      'bb', 'cc', 'primer', 'pudra', 'powder', 'serum tint', 'skin tint', 'teint',
-      'fondotinta', 'ファンデ', '파운데이션', '쿠션', 'base', 'cushion',
-    ],
-    defaultHex: '#DBB49B',
-  },
-  {
     category: 'blush',
     words: [
-      'allık', 'allik', 'blush', 'rouge', 'rubor', 'cheek', 'チーク', '블러셔', 'orgasm', 'rare beauty',
+      'allık', 'allik', 'blush', 'rouge', 'rubor', 'cheek', 'チーク', '블러셔', 'orgasm',
     ],
     defaultHex: '#C97B80',
   },
   {
     category: 'lip',
     words: [
-      'ruj', 'lipstick', 'lip', 'dudak', 'gloss', 'tint', 'liner lip', 'lippenstift',
-      'lèvres', 'labial', 'rossetto', 'batom', 'リップ', '립', '틴트', 'mac', 'velvet teddy',
+      'ruj', 'lipstick', 'lip', 'lip gloss', 'lip liner', 'lipliner', 'dudak', 'dudak kalemi',
+      'gloss', 'lip tint', 'tint', 'lippenstift', 'lèvres', 'labial', 'rossetto', 'batom',
+      'リップ', '립', '틴트', 'velvet teddy',
     ],
     defaultHex: '#8E3348',
   },
@@ -56,6 +48,15 @@ const CATEGORY_KEYWORDS: Array<{ category: MakeupCategory; words: string[]; defa
     ],
     defaultHex: '#D8B28E',
   },
+  {
+    category: 'base',
+    words: [
+      'fondöten', 'fondoten', 'foundation', 'fit me', 'concealer', 'kapatıcı', 'kapatici',
+      'bb', 'cc', 'primer', 'pudra', 'powder', 'serum tint', 'skin tint', 'teint',
+      'fondotinta', 'ファンデ', '파운데이션', '쿠션', 'base', 'cushion',
+    ],
+    defaultHex: '#DBB49B',
+  },
 ];
 
 const COLOR_HINTS: Array<{ words: string[]; hex: string }> = [
@@ -79,10 +80,28 @@ const FINISH_HINTS: Array<{ words: string[]; finish: MakeupFinish }> = [
   { words: ['saten', 'satin', 'satijn', 'サテン', '새틴'], finish: 'satin' },
 ];
 
+const NON_LATIN_RE = /[^\u0000-\u024F\s]/;
+const LATIN_BOUNDARY_CLASS = 'a-zA-Z0-9çğıöşüÇĞİÖŞÜäöüßéèêàâîïôûùñáíóú';
+
+function escapeRegExp(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function matchesKeyword(lowerText: string, word: string): boolean {
+  const lowerWord = word.toLocaleLowerCase();
+  if (NON_LATIN_RE.test(lowerWord) || lowerWord.includes(' ') || lowerWord.length >= 6) {
+    return lowerText.includes(lowerWord);
+  }
+  const pattern = new RegExp(
+    `(?:^|[^${LATIN_BOUNDARY_CLASS}])${escapeRegExp(lowerWord)}(?:$|[^${LATIN_BOUNDARY_CLASS}])`
+  );
+  return pattern.test(lowerText);
+}
+
 export function inferCategoryFromName(name: string): { category: MakeupCategory; defaultHex: string } {
   const lower = name.toLocaleLowerCase();
   for (const entry of CATEGORY_KEYWORDS) {
-    if (entry.words.some((w) => lower.includes(w))) {
+    if (entry.words.some((w) => matchesKeyword(lower, w))) {
       return { category: entry.category, defaultHex: entry.defaultHex };
     }
   }
@@ -92,7 +111,7 @@ export function inferCategoryFromName(name: string): { category: MakeupCategory;
 export function inferColorHexFromName(name: string, fallbackHex: string): string {
   const lower = name.toLocaleLowerCase();
   for (const hint of COLOR_HINTS) {
-    if (hint.words.some((w) => lower.includes(w))) {
+    if (hint.words.some((w) => matchesKeyword(lower, w))) {
       return hint.hex;
     }
   }
@@ -102,7 +121,7 @@ export function inferColorHexFromName(name: string, fallbackHex: string): string
 export function inferFinishFromName(name: string, category: MakeupCategory): MakeupFinish {
   const lower = name.toLocaleLowerCase();
   for (const hint of FINISH_HINTS) {
-    if (hint.words.some((w) => lower.includes(w))) {
+    if (hint.words.some((w) => matchesKeyword(lower, w))) {
       return hint.finish;
     }
   }
@@ -173,8 +192,8 @@ export function matchLookStepWithBag(step: LookStep, bagItems: BagItem[]): BagIt
     }
   }
 
-  // Reasonable perceptual threshold so wildly different shades still suggest shopping.
-  return best && bestDist <= 145 ? best : sameCategory[0];
+  // Return null when shades are too far apart so missing shades stay flagged.
+  return best && bestDist <= 145 ? best : null;
 }
 
 export function computeBagHarmony(undertone: UndertoneType, bagItems: BagItem[]): { matched: number; total: number } {

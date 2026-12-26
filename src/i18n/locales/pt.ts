@@ -22,6 +22,7 @@ export const pt: TranslationDictionary = {
   common_add_to_bag: '+ Adicionar à bolsa',
   common_preview_sample: 'Ver exemplo',
   common_try_gallery: 'Escolher da galeria',
+  common_open_settings: 'Abrir configurações',
   common_all: 'Todos',
   common_clear: 'Limpar',
   common_search_language: 'Buscar idioma ou região...',

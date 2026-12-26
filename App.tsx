@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { BackHandler, StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
@@ -22,7 +22,7 @@ import { I18nProvider } from './src/i18n';
 import { RougeProvider, useRouge } from './src/context/RougeContext';
 import { ScreenBackground } from './src/components/ScreenBackground';
 import { BottomPillNav } from './src/components/BottomPillNav';
-import { ToastBanner } from './src/components/ToastBanner';
+import { ToastBanner, type ToastPayload } from './src/components/ToastBanner';
 import { AnalyzeScreen } from './src/screens/AnalyzeScreen';
 import { BagScreen } from './src/screens/BagScreen';
 import { SavedScreen } from './src/screens/SavedScreen';
@@ -35,15 +35,29 @@ function RougeShell() {
   const [activeTab, setActiveTab] = useState<MainTab>('analyze');
   const [analyzeMode, setAnalyzeMode] = useState<AnalyzeMode>('look');
   const [route, setRoute] = useState<ActiveRoute>({ name: 'tabs' });
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<ToastPayload | null>(null);
+  const toastIdRef = useRef(0);
 
-  const showToast = useCallback((msg: string) => {
-    setToast(msg);
+  const showToast = useCallback((text: string) => {
+    toastIdRef.current += 1;
+    setToast({ id: toastIdRef.current, text });
   }, []);
 
-  const dismissToast = useCallback(() => {
-    setToast(null);
+  const dismissToast = useCallback((id: number) => {
+    setToast((prev) => (prev && prev.id === id ? null : prev));
   }, []);
+
+  const handleReturnFromResult = useCallback(
+    (returnTo: MainTab | 'settings') => {
+      if (returnTo === 'settings') {
+        setRoute({ name: 'settings' });
+      } else {
+        setActiveTab(returnTo);
+        setRoute({ name: 'tabs' });
+      }
+    },
+    []
+  );
 
   useEffect(() => {
     SystemUI.setBackgroundColorAsync(COLORS.bgBottom).catch(() => undefined);
@@ -52,8 +66,7 @@ function RougeShell() {
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
       if (route.name === 'look_result' || route.name === 'undertone_result') {
-        setActiveTab(route.returnTab);
-        setRoute({ name: 'tabs' });
+        handleReturnFromResult(route.returnTo);
         return true;
       }
       if (route.name === 'settings') {
@@ -67,13 +80,13 @@ function RougeShell() {
       return false;
     });
     return () => sub.remove();
-  }, [route, activeTab]);
+  }, [route, activeTab, handleReturnFromResult]);
 
   const handleOpenSavedEntry = (entry: SavedEntry) => {
     if (entry.type === 'look') {
-      setRoute({ name: 'look_result', result: entry, returnTab: 'saved' });
+      setRoute({ name: 'look_result', result: entry, returnTo: 'saved' });
     } else {
-      setRoute({ name: 'undertone_result', result: entry, returnTab: 'saved' });
+      setRoute({ name: 'undertone_result', result: entry, returnTo: 'saved' });
     }
   };
 
@@ -85,20 +98,18 @@ function RougeShell() {
           <SettingsScreen
             onBack={() => setRoute({ name: 'tabs' })}
             onPreviewLook={(res) =>
-              setRoute({ name: 'look_result', result: res, returnTab: activeTab })
+              setRoute({ name: 'look_result', result: res, returnTo: 'settings' })
             }
             onPreviewPalette={(res) =>
-              setRoute({ name: 'undertone_result', result: res, returnTab: activeTab })
+              setRoute({ name: 'undertone_result', result: res, returnTo: 'settings' })
             }
             onShowToast={showToast}
           />
         ) : route.name === 'look_result' ? (
           <LookResultScreen
+            key={route.result.id}
             result={route.result}
-            onBack={() => {
-              setActiveTab(route.returnTab);
-              setRoute({ name: 'tabs' });
-            }}
+            onBack={() => handleReturnFromResult(route.returnTo)}
             onAnalyzeAnother={() => {
               setAnalyzeMode('look');
               setActiveTab('analyze');
@@ -108,11 +119,9 @@ function RougeShell() {
           />
         ) : route.name === 'undertone_result' ? (
           <UndertoneResultScreen
+            key={route.result.id}
             result={route.result}
-            onBack={() => {
-              setActiveTab(route.returnTab);
-              setRoute({ name: 'tabs' });
-            }}
+            onBack={() => handleReturnFromResult(route.returnTo)}
             onShowToast={showToast}
           />
         ) : (
@@ -127,14 +136,14 @@ function RougeShell() {
                   setRoute({
                     name: 'look_result',
                     result: res,
-                    returnTab: 'analyze',
+                    returnTo: 'analyze',
                   })
                 }
                 onUndertoneAnalyzed={(res) =>
                   setRoute({
                     name: 'undertone_result',
                     result: res,
-                    returnTab: 'analyze',
+                    returnTo: 'analyze',
                   })
                 }
               />
@@ -162,13 +171,13 @@ function RougeShell() {
         )}
       </View>
 
-      <ToastBanner message={toast} onDismiss={dismissToast} />
+      <ToastBanner toast={toast} onDismiss={dismissToast} />
     </ScreenBackground>
   );
 }
 
 export default function App() {
-  useFonts({
+  const [fontsLoaded, fontError] = useFonts({
     PlayfairDisplay_400Regular,
     PlayfairDisplay_500Medium,
     PlayfairDisplay_600SemiBold,
@@ -178,6 +187,14 @@ export default function App() {
     Inter_600SemiBold,
     Inter_700Bold,
   });
+
+  if (!fontsLoaded && !fontError) {
+    return (
+      <View style={styles.splashHold}>
+        <StatusBar style="light" />
+      </View>
+    );
+  }
 
   return (
     <SafeAreaProvider>
@@ -193,5 +210,9 @@ export default function App() {
 const styles = StyleSheet.create({
   flex: {
     flex: 1,
+  },
+  splashHold: {
+    flex: 1,
+    backgroundColor: COLORS.bgBottom,
   },
 });

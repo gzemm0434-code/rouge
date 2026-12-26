@@ -39,6 +39,7 @@ interface LabelScanModalProps {
   initialCategory?: MakeupCategory;
   initialFinish?: MakeupFinish;
   initialColorHex?: string;
+  initialCreatedAt?: string;
   photoUri?: string;
   existingId?: string;
   onSave: (item: BagItem) => void;
@@ -52,6 +53,7 @@ export const LabelScanModal: React.FC<LabelScanModalProps> = ({
   initialCategory = 'lip',
   initialFinish = 'satin',
   initialColorHex = '#A85568',
+  initialCreatedAt,
   photoUri,
   existingId,
   onSave,
@@ -63,6 +65,7 @@ export const LabelScanModal: React.FC<LabelScanModalProps> = ({
   const [category, setCategory] = useState<MakeupCategory>(initialCategory);
   const [finish, setFinish] = useState<MakeupFinish>(initialFinish);
   const [colorHex, setColorHex] = useState(initialColorHex);
+  const [imgError, setImgError] = useState(false);
 
   useEffect(() => {
     if (visible) {
@@ -70,13 +73,15 @@ export const LabelScanModal: React.FC<LabelScanModalProps> = ({
       setCategory(initialCategory);
       setFinish(initialFinish);
       setColorHex(initialColorHex);
+      setImgError(false);
     }
-  }, [visible, initialName, initialCategory, initialFinish, initialColorHex]);
+  }, [visible, initialName, initialCategory, initialFinish, initialColorHex, photoUri]);
 
   const handleSave = () => {
     const trimmed = name.trim();
-    if (!trimmed) return;
-    const finalHex = mode === 'edit' ? inferColorHexFromName(trimmed, colorHex) : colorHex;
+    if (trimmed.length < 2) return;
+    const finalHex =
+      mode === 'edit' && !photoUri ? inferColorHexFromName(trimmed, colorHex) : colorHex;
     onSave({
       id: existingId ?? `bag_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       name: trimmed,
@@ -84,7 +89,7 @@ export const LabelScanModal: React.FC<LabelScanModalProps> = ({
       finish,
       colorHex: finalHex,
       photoUri,
-      createdAt: new Date().toISOString(),
+      createdAt: mode === 'edit' && initialCreatedAt ? initialCreatedAt : new Date().toISOString(),
     });
     onClose();
   };
@@ -113,8 +118,12 @@ export const LabelScanModal: React.FC<LabelScanModalProps> = ({
 
           <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
             <View style={styles.previewRow}>
-              {photoUri ? (
-                <Image source={{ uri: photoUri }} style={styles.photoPreview} />
+              {photoUri && !imgError ? (
+                <Image
+                  source={{ uri: photoUri }}
+                  style={styles.photoPreview}
+                  onError={() => setImgError(true)}
+                />
               ) : (
                 <View style={[styles.swatchPreview, { backgroundColor: colorHex }]} />
               )}
@@ -135,6 +144,8 @@ export const LabelScanModal: React.FC<LabelScanModalProps> = ({
               placeholderTextColor={COLORS.textMuted}
               style={styles.input}
               autoFocus={mode === 'scan' && !initialName}
+              returnKeyType="done"
+              onSubmitEditing={handleSave}
             />
 
             <Text style={styles.sectionLabel}>{t('modal_category_label')}</Text>

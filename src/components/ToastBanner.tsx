@@ -5,35 +5,54 @@ import { Ionicons } from '@expo/vector-icons';
 import { COLORS } from '../theme/colors';
 import { FONTS } from '../theme/typography';
 
-interface ToastBannerProps {
-  message: string | null;
-  onDismiss: () => void;
+export interface ToastPayload {
+  id: number;
+  text: string;
 }
 
-export const ToastBanner: React.FC<ToastBannerProps> = ({ message, onDismiss }) => {
+interface ToastBannerProps {
+  toast: ToastPayload | null;
+  onDismiss: (id: number) => void;
+}
+
+export const ToastBanner: React.FC<ToastBannerProps> = ({ toast, onDismiss }) => {
   const insets = useSafeAreaInsets();
   const opacity = useRef(new Animated.Value(0)).current;
   const translateY = useRef(new Animated.Value(-16)).current;
 
   useEffect(() => {
-    if (!message) return;
+    if (!toast) return;
 
-    Animated.parallel([
+    opacity.stopAnimation();
+    translateY.stopAnimation();
+    opacity.setValue(0);
+    translateY.setValue(-16);
+
+    const enterAnim = Animated.parallel([
       Animated.timing(opacity, { toValue: 1, duration: 180, useNativeDriver: true }),
       Animated.timing(translateY, { toValue: 0, duration: 180, useNativeDriver: true }),
-    ]).start();
+    ]);
+    enterAnim.start();
 
+    let exitAnim: Animated.CompositeAnimation | null = null;
     const timer = setTimeout(() => {
-      Animated.parallel([
+      exitAnim = Animated.parallel([
         Animated.timing(opacity, { toValue: 0, duration: 220, useNativeDriver: true }),
         Animated.timing(translateY, { toValue: -12, duration: 220, useNativeDriver: true }),
-      ]).start(() => onDismiss());
+      ]);
+      exitAnim.start(({ finished }) => {
+        if (finished) onDismiss(toast.id);
+      });
     }, 2400);
 
-    return () => clearTimeout(timer);
-  }, [message, onDismiss, opacity, translateY]);
+    return () => {
+      clearTimeout(timer);
+      enterAnim.stop();
+      exitAnim?.stop();
+    };
+  }, [toast, onDismiss, opacity, translateY]);
 
-  if (!message) return null;
+  if (!toast) return null;
 
   return (
     <Animated.View
@@ -49,7 +68,7 @@ export const ToastBanner: React.FC<ToastBannerProps> = ({ message, onDismiss }) 
     >
       <Ionicons name="checkmark-circle" size={18} color={COLORS.ctaMid} />
       <Text style={styles.text} numberOfLines={2}>
-        {message}
+        {toast.text}
       </Text>
     </Animated.View>
   );

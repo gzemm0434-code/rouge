@@ -46,6 +46,7 @@ export interface TranslationDictionary {
   common_add_to_bag: string;
   common_preview_sample: string;
   common_try_gallery: string;
+  common_open_settings: string;
   common_all: string;
   common_clear: string;
   common_search_language: string;

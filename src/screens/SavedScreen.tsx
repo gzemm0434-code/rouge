@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -41,6 +41,12 @@ export const SavedScreen: React.FC<SavedScreenProps> = ({
     if (filter === 'all') return savedEntries;
     return savedEntries.filter((entry) => entry.type === filter);
   }, [savedEntries, filter]);
+
+  useEffect(() => {
+    if (filter !== 'all' && savedEntries.length > 0 && filtered.length === 0) {
+      setFilter('all');
+    }
+  }, [filter, savedEntries.length, filtered.length]);
 
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>

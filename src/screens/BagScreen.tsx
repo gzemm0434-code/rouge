@@ -1,9 +1,9 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
   Image,
   Keyboard,
   KeyboardAvoidingView,
+  Linking,
   Platform,
   Pressable,
   ScrollView,
@@ -53,11 +53,13 @@ export const BagScreen: React.FC<BagScreenProps> = ({
   const [inputText, setInputText] = useState('');
   const [activeFilter, setActiveFilter] = useState<'all' | MakeupCategory>('all');
   const [scanning, setScanning] = useState(false);
+  const [failedPhotos, setFailedPhotos] = useState<Record<string, true>>({});
 
   const [scanModal, setScanModal] = useState<{
     visible: boolean;
     mode: 'scan' | 'edit';
     existingId?: string;
+    initialCreatedAt?: string;
     initialName: string;
     initialCategory: MakeupCategory;
     initialFinish: MakeupFinish;
@@ -73,7 +75,21 @@ export const BagScreen: React.FC<BagScreenProps> = ({
   });
 
   const [deleteTarget, setDeleteTarget] = useState<BagItem | null>(null);
-  const [cameraModalVisible, setCameraModalVisible] = useState(false);
+  const [cameraModalState, setCameraModalState] = useState<{
+    visible: boolean;
+    canOpenSettings: boolean;
+  }>({ visible: false, canOpenSettings: false });
+
+  const availableCategories = useMemo(() => {
+    const present = new Set<MakeupCategory>(bagItems.map((item) => item.category));
+    return FILTER_CATEGORIES.filter((cat) => cat === 'all' || present.has(cat));
+  }, [bagItems]);
+
+  useEffect(() => {
+    if (activeFilter !== 'all' && !availableCategories.includes(activeFilter)) {
+      setActiveFilter('all');
+    }
+  }, [activeFilter, availableCategories]);
 
   const filteredItems = useMemo(() => {
     if (activeFilter === 'all') return bagItems;
@@ -93,19 +109,19 @@ export const BagScreen: React.FC<BagScreenProps> = ({
       onShowToast(t('bag_input_empty_toast'));
       return;
     }
-    const added = addBagItems(parsed);
+    const addedItems = addBagItems(parsed);
     Keyboard.dismiss();
-    if (added === 0) {
+    if (addedItems.length === 0) {
       triggerHaptic('warning');
       onShowToast(t('bag_duplicate_toast'));
       return;
     }
     triggerHaptic('success');
     setInputText('');
-    if (added === 1) {
-      onShowToast(t('bag_added_one_toast', { name: parsed[0].name }));
+    if (addedItems.length === 1) {
+      onShowToast(t('bag_added_one_toast', { name: addedItems[0].name }));
     } else {
-      onShowToast(t('bag_added_toast', { count: added }));
+      onShowToast(t('bag_added_toast', { count: addedItems.length }));
     }
   };
 
@@ -132,7 +148,7 @@ export const BagScreen: React.FC<BagScreenProps> = ({
     try {
       const perm = await ImagePicker.requestCameraPermissionsAsync();
       if (!perm.granted) {
-        setCameraModalVisible(true);
+        setCameraModalState({ visible: true, canOpenSettings: perm.canAskAgain === false });
         return;
       }
       const res = await ImagePicker.launchCameraAsync({
@@ -143,12 +159,12 @@ export const BagScreen: React.FC<BagScreenProps> = ({
         await openPhotoForScan(res.assets[0].uri);
       }
     } catch {
-      setCameraModalVisible(true);
+      setCameraModalState({ visible: true, canOpenSettings: false });
     }
   };
 
   const handleScanGallery = async () => {
-    setCameraModalVisible(false);
+    setCameraModalState({ visible: false, canOpenSettings: false });
     try {
       const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!perm.granted) {
@@ -180,13 +196,13 @@ export const BagScreen: React.FC<BagScreenProps> = ({
       triggerHaptic('success');
       onShowToast(t('bag_updated_toast'));
     } else {
-      const added = addBagItems([item]);
-      if (added === 0) {
+      const addedItems = addBagItems([item]);
+      if (addedItems.length === 0) {
         triggerHaptic('warning');
         onShowToast(t('bag_duplicate_toast'));
       } else {
         triggerHaptic('success');
-        onShowToast(t('bag_added_one_toast', { name: item.name }));
+        onShowToast(t('bag_added_one_toast', { name: addedItems[0].name }));
       }
     }
   };
@@ -253,13 +269,13 @@ export const BagScreen: React.FC<BagScreenProps> = ({
         </Text>
 
         {/* Category Filter Pills when bag is populated */}
-        {bagItems.length > 0 ? (
+        {bagItems.length > 0 && availableCategories.length > 2 ? (
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.filterRow}
           >
-            {FILTER_CATEGORIES.map((cat) => {
+            {availableCategories.map((cat) => {
               const active = cat === activeFilter;
               return (
                 <Pressable
@@ -300,8 +316,16 @@ export const BagScreen: React.FC<BagScreenProps> = ({
           <View style={styles.listWrap}>
             {filteredItems.map((item) => (
               <View key={item.id} style={styles.itemCard}>
-                {item.photoUri ? (
-                  <Image source={{ uri: item.photoUri }} style={styles.itemThumb} />
+                {item.photoUri && !failedPhotos[item.id] ? (
+                  <Image
+                    source={{ uri: item.photoUri }}
+                    style={styles.itemThumb}
+                    onError={() =>
+                      setFailedPhotos((prev) =>
+                        prev[item.id] ? prev : { ...prev, [item.id]: true }
+                      )
+                    }
+                  />
                 ) : (
                   <View
                     style={[styles.itemSwatch, { backgroundColor: item.colorHex }]}
@@ -338,6 +362,7 @@ export const BagScreen: React.FC<BagScreenProps> = ({
                         visible: true,
                         mode: 'edit',
                         existingId: item.id,
+                        initialCreatedAt: item.createdAt,
                         initialName: item.name,
                         initialCategory: item.category,
                         initialFinish: item.finish,
@@ -375,19 +400,13 @@ export const BagScreen: React.FC<BagScreenProps> = ({
             ))}
           </View>
         )}
-
-        {scanning ? (
-          <View style={styles.scanningHint}>
-            <ActivityIndicator size="small" color={COLORS.ctaMid} />
-            <Text style={styles.scanningHintText}>{t('bag_scan_loading')}</Text>
-          </View>
-        ) : null}
       </ScrollView>
 
       <LabelScanModal
         visible={scanModal.visible}
         mode={scanModal.mode}
         existingId={scanModal.existingId}
+        initialCreatedAt={scanModal.initialCreatedAt}
         initialName={scanModal.initialName}
         initialCategory={scanModal.initialCategory}
         initialFinish={scanModal.initialFinish}
@@ -416,25 +435,34 @@ export const BagScreen: React.FC<BagScreenProps> = ({
       />
 
       <ConfirmSheetModal
-        visible={cameraModalVisible}
+        visible={cameraModalState.visible}
         title={t('perm_camera_title')}
         body={t('perm_camera_body')}
         confirmLabel={t('common_try_gallery')}
-        secondaryActionLabel={t('common_add_short')}
+        secondaryActionLabel={
+          cameraModalState.canOpenSettings
+            ? t('common_open_settings')
+            : t('common_add_short')
+        }
         cancelLabel={t('common_cancel')}
         onConfirm={handleScanGallery}
         onSecondaryAction={() => {
-          setCameraModalVisible(false);
-          setScanModal({
-            visible: true,
-            mode: 'scan',
-            initialName: '',
-            initialCategory: 'lip',
-            initialFinish: 'velvet',
-            initialColorHex: '#8E2D45',
-          });
+          if (cameraModalState.canOpenSettings) {
+            setCameraModalState({ visible: false, canOpenSettings: false });
+            Linking.openSettings().catch(() => undefined);
+          } else {
+            setCameraModalState({ visible: false, canOpenSettings: false });
+            setScanModal({
+              visible: true,
+              mode: 'scan',
+              initialName: '',
+              initialCategory: 'lip',
+              initialFinish: 'velvet',
+              initialColorHex: '#8E2D45',
+            });
+          }
         }}
-        onCancel={() => setCameraModalVisible(false)}
+        onCancel={() => setCameraModalState({ visible: false, canOpenSettings: false })}
       />
     </KeyboardAvoidingView>
   );
@@ -644,18 +672,6 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.iconCircleBg,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  scanningHint: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-    marginTop: 14,
-  },
-  scanningHintText: {
-    fontFamily: FONTS.sansMedium,
-    fontSize: 13,
-    color: COLORS.textSecondary,
   },
   pressed: {
     opacity: 0.78,

@@ -15,7 +15,8 @@ import type {
 } from '../types/rouge';
 import { COLORS } from '../theme/colors';
 import { FONTS } from '../theme/typography';
-import { useI18n } from '../i18n';
+import { translateFor, useI18n } from '../i18n';
+import pkg from '../../package.json';
 import { useRouge } from '../context/RougeContext';
 import {
   buildSampleLookAnalysis,
@@ -110,6 +111,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               value={preferences.hapticsEnabled}
               onValueChange={(val) => updatePreferences({ hapticsEnabled: val })}
               trackColor={{ false: '#3E1C28', true: COLORS.ctaEnd }}
+              ios_backgroundColor="#3E1C28"
               thumbColor="#FAF2EE"
             />
           </View>
@@ -128,6 +130,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 updatePreferences({ autoBagMatch: val });
               }}
               trackColor={{ false: '#3E1C28', true: COLORS.ctaEnd }}
+              ios_backgroundColor="#3E1C28"
               thumbColor="#FAF2EE"
             />
           </View>
@@ -262,7 +265,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             <Text style={styles.versionLabel}>
               {t('settings_version_label')}
             </Text>
-            <Text style={styles.versionValue}>1.0.0</Text>
+            <Text style={styles.versionValue}>{pkg.version}</Text>
           </View>
         </View>
       </ScrollView>
@@ -273,10 +276,11 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         onSelect={async (code, meta) => {
           await setLanguage(code);
           triggerHaptic('success');
-          // Wait one tick so the toast uses the freshly chosen language
-          setTimeout(() => {
-            onShowToast(`${meta.flag}  ${meta.nativeName}`);
-          }, 80);
+          onShowToast(
+            translateFor(code, 'settings_language_changed_toast', {
+              lang: `${meta.flag} ${meta.nativeName}`,
+            })
+          );
         }}
       />
 

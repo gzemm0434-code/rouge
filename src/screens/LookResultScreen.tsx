@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Image,
   Pressable,
@@ -43,6 +43,11 @@ export const LookResultScreen: React.FC<LookResultScreenProps> = ({
   } = useRouge();
   const insets = useSafeAreaInsets();
   const [filter, setFilter] = useState<StepFilter>('all');
+  const [imgError, setImgError] = useState(false);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [result.id]);
 
   const saved = isEntrySaved(result.id);
 
@@ -82,9 +87,9 @@ export const LookResultScreen: React.FC<LookResultScreenProps> = ({
         createdAt: new Date().toISOString(),
       },
     ]);
-    if (added > 0) {
+    if (added.length > 0) {
       triggerHaptic('success');
-      onShowToast(t('bag_added_one_toast', { name }));
+      onShowToast(t('bag_added_one_toast', { name: added[0].name }));
     } else {
       triggerHaptic('warning');
       onShowToast(t('bag_duplicate_toast'));
@@ -128,8 +133,12 @@ export const LookResultScreen: React.FC<LookResultScreenProps> = ({
         {/* Hero Card */}
         <View style={styles.heroCard}>
           <View style={styles.heroTop}>
-            {result.imageUri ? (
-              <Image source={{ uri: result.imageUri }} style={styles.heroPhoto} />
+            {result.imageUri && !imgError ? (
+              <Image
+                source={{ uri: result.imageUri }}
+                style={styles.heroPhoto}
+                onError={() => setImgError(true)}
+              />
             ) : (
               <View
                 style={[
