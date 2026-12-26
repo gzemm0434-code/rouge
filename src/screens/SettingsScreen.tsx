@@ -447,6 +447,14 @@ const styles = StyleSheet.create({
     lineHeight: 19,
     color: COLORS.textSecondary,
     textAlign: 'center',
+    marginBottom: 10,
+  },
+  aboutDisclaimer: {
+    fontFamily: FONTS.sansRegular,
+    fontSize: 11.5,
+    lineHeight: 17,
+    color: COLORS.textMuted,
+    textAlign: 'center',
     marginBottom: 14,
   },
   versionRow: {

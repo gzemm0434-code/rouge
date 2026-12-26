@@ -250,6 +250,8 @@ export const BagScreen: React.FC<BagScreenProps> = ({
             placeholder={t('bag_input_placeholder')}
             placeholderTextColor={COLORS.textMuted}
             style={styles.textInput}
+            multiline
+            submitBehavior="blurAndSubmit"
             returnKeyType="done"
             onSubmitEditing={handleAddTyped}
           />
@@ -332,7 +334,7 @@ export const BagScreen: React.FC<BagScreenProps> = ({
                   />
                 )}
                 <View style={styles.itemBody}>
-                  <Text style={styles.itemName} numberOfLines={2}>
+                  <Text style={styles.itemName}>
                     {item.name}
                   </Text>
                   <View style={styles.badgeRow}>
@@ -514,30 +516,37 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
   },
   textInput: {
-    height: 52,
+    minHeight: 54,
     borderRadius: 16,
     backgroundColor: COLORS.inputBg,
     borderWidth: 1,
     borderColor: COLORS.inputBorder,
     paddingHorizontal: 16,
+    paddingVertical: 12,
     fontFamily: FONTS.sansRegular,
     fontSize: 14,
+    lineHeight: 20,
     color: COLORS.textPrimary,
+    textAlignVertical: 'center',
     marginBottom: 14,
   },
   addBtn: {
-    height: 52,
+    minHeight: 52,
     borderRadius: 999,
     backgroundColor: COLORS.secondaryBg,
     borderWidth: 1,
     borderColor: COLORS.secondaryBorder,
     alignItems: 'center',
     justifyContent: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 18,
   },
   addBtnText: {
     fontFamily: FONTS.sansSemiBold,
     fontSize: 15,
+    lineHeight: 20,
     color: COLORS.textPrimary,
+    textAlign: 'center',
   },
   sectionHeader: {
     fontFamily: FONTS.sansSemiBold,

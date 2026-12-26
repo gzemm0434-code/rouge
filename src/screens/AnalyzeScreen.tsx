@@ -199,7 +199,9 @@ export const AnalyzeScreen: React.FC<AnalyzeScreenProps> = ({
             accessibilityRole="button"
           >
             <Text
-              numberOfLines={1}
+              numberOfLines={2}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
               style={[styles.segmentText, isLook && styles.segmentTextActive]}
             >
               {t('analyze_seg_look')}
@@ -214,7 +216,9 @@ export const AnalyzeScreen: React.FC<AnalyzeScreenProps> = ({
             accessibilityRole="button"
           >
             <Text
-              numberOfLines={1}
+              numberOfLines={2}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
               style={[styles.segmentText, !isLook && styles.segmentTextActive]}
             >
               {t('analyze_seg_undertone')}
@@ -265,7 +269,7 @@ export const AnalyzeScreen: React.FC<AnalyzeScreenProps> = ({
                   ]}
                   accessibilityRole="button"
                 >
-                  <Text style={styles.secondaryBtnText} numberOfLines={1}>
+                  <Text style={styles.secondaryBtnText}>
                     {isLook
                       ? t('analyze_take_photo')
                       : t('analyze_take_selfie')}
@@ -294,12 +298,12 @@ export const AnalyzeScreen: React.FC<AnalyzeScreenProps> = ({
               />
             </View>
             <View style={styles.bagTextWrap}>
-              <Text style={styles.bagTitle} numberOfLines={1}>
+              <Text style={styles.bagTitle}>
                 {bagItems.length === 0
                   ? t('analyze_bag_empty_title')
                   : t('analyze_bag_count_title', { count: bagItems.length })}
               </Text>
-              <Text style={styles.bagSub} numberOfLines={2}>
+              <Text style={styles.bagSub}>
                 {bagItems.length === 0
                   ? t('analyze_bag_empty_sub')
                   : t('analyze_bag_count_sub')}
@@ -359,6 +363,7 @@ const styles = StyleSheet.create({
   },
   segmentTrack: {
     flexDirection: 'row',
+    alignItems: 'stretch',
     backgroundColor: COLORS.segmentTrack,
     borderRadius: 999,
     borderWidth: 1,
@@ -368,19 +373,22 @@ const styles = StyleSheet.create({
   },
   segmentBtn: {
     flex: 1,
-    height: 42,
+    minHeight: 44,
     borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 10,
+    paddingVertical: 8,
   },
   segmentBtnActive: {
     backgroundColor: COLORS.segmentActiveBg,
   },
   segmentText: {
     fontFamily: FONTS.sansMedium,
-    fontSize: 13.5,
+    fontSize: 13,
+    lineHeight: 17,
     color: COLORS.segmentInactiveText,
+    textAlign: 'center',
     includeFontPadding: false,
   },
   segmentTextActive: {
@@ -416,7 +424,7 @@ const styles = StyleSheet.create({
   },
   secondaryBtn: {
     width: '100%',
-    height: 54,
+    minHeight: 54,
     borderRadius: 999,
     backgroundColor: COLORS.secondaryBg,
     borderWidth: 1,
@@ -424,11 +432,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 20,
+    paddingVertical: 12,
   },
   secondaryBtnText: {
     fontFamily: FONTS.sansSemiBold,
-    fontSize: 15.5,
+    fontSize: 15,
+    lineHeight: 20,
     color: COLORS.secondaryText,
+    textAlign: 'center',
     includeFontPadding: false,
   },
   loadingBox: {
@@ -463,6 +474,7 @@ const styles = StyleSheet.create({
     borderColor: COLORS.iconCircleBorder,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   bagTextWrap: {
     flex: 1,
@@ -470,6 +482,7 @@ const styles = StyleSheet.create({
   bagTitle: {
     fontFamily: FONTS.sansSemiBold,
     fontSize: 14.5,
+    lineHeight: 19,
     color: COLORS.textPrimary,
     marginBottom: 3,
   },
@@ -481,8 +494,11 @@ const styles = StyleSheet.create({
   },
   bagAction: {
     fontFamily: FONTS.sansSemiBold,
-    fontSize: 13.5,
+    fontSize: 13,
     color: COLORS.ctaStart,
+    maxWidth: 108,
+    textAlign: 'right',
+    flexShrink: 0,
   },
   pressed: {
     opacity: 0.78,

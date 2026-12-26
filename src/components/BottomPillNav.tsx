@@ -47,7 +47,9 @@ export const BottomPillNav: React.FC<BottomPillNavProps> = ({ activeTab, onSelec
               ]}
             >
               <Text
-                numberOfLines={1}
+                numberOfLines={2}
+                adjustsFontSizeToFit
+                minimumFontScale={0.78}
                 style={[styles.tabLabel, isActive && styles.tabLabelActive]}
               >
                 {tab.label}
@@ -72,7 +74,7 @@ const styles = StyleSheet.create({
   },
   dock: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'stretch',
     backgroundColor: COLORS.navBg,
     borderRadius: 999,
     borderWidth: 1,
@@ -86,11 +88,12 @@ const styles = StyleSheet.create({
   },
   tabBtn: {
     flex: 1,
-    height: 44,
+    minHeight: 46,
     borderRadius: 999,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 8,
+    paddingHorizontal: 6,
+    paddingVertical: 8,
   },
   tabBtnActive: {
     backgroundColor: COLORS.navActiveBg,
@@ -99,8 +102,10 @@ const styles = StyleSheet.create({
   },
   tabLabel: {
     fontFamily: FONTS.sansMedium,
-    fontSize: 13.5,
+    fontSize: 13,
+    lineHeight: 16,
     color: COLORS.navInactiveText,
+    textAlign: 'center',
     includeFontPadding: false,
   },
   tabLabelActive: {

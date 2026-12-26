@@ -15,6 +15,11 @@ import { FONTS } from '../theme/typography';
 import { useI18n } from '../i18n';
 import { useRouge } from '../context/RougeContext';
 import { matchLookStepWithBag } from '../utils/bagMatcher';
+import {
+  formatAlternativeLabel,
+  PRODUCT_ALTERNATIVES,
+  type ProductAlternative,
+} from '../data/productAlternatives';
 import { GradientButton } from '../components/GradientButton';
 
 type StepFilter = 'all' | 'missing' | 'owned';
@@ -57,6 +62,7 @@ export const LookResultScreen: React.FC<LookResultScreenProps> = ({
       match: preferences.autoBagMatch
         ? matchLookStepWithBag(step, bagItems)
         : null,
+      alternatives: PRODUCT_ALTERNATIVES[step.shadeKey],
     }));
   }, [result.steps, bagItems, preferences.autoBagMatch]);
 
@@ -75,11 +81,11 @@ export const LookResultScreen: React.FC<LookResultScreenProps> = ({
     onShowToast(nowSaved ? t('saved_saved_toast') : t('saved_removed_toast'));
   };
 
-  const handleAddStepToBag = (step: LookStep) => {
-    const name = t(step.shadeKey);
+  const handleAddAlternativeToBag = (step: LookStep, alt: ProductAlternative) => {
+    const name = formatAlternativeLabel(alt);
     const added = addBagItems([
       {
-        id: `bag_${Date.now()}_${step.id}`,
+        id: `bag_${Date.now()}_${step.id}_${Math.random().toString(36).slice(2, 5)}`,
         name,
         category: step.category,
         finish: step.finish,
@@ -107,7 +113,12 @@ export const LookResultScreen: React.FC<LookResultScreenProps> = ({
         >
           <Ionicons name="chevron-back" size={22} color={COLORS.textPrimary} />
         </Pressable>
-        <Text style={styles.headerTitle} numberOfLines={1}>
+        <Text
+          style={styles.headerTitle}
+          numberOfLines={2}
+          adjustsFontSizeToFit
+          minimumFontScale={0.82}
+        >
           {t('look_result_title')}
         </Text>
         <Pressable
@@ -126,7 +137,7 @@ export const LookResultScreen: React.FC<LookResultScreenProps> = ({
       <ScrollView
         contentContainerStyle={[
           styles.scrollContent,
-          { paddingBottom: Math.max(insets.bottom, 22) + 16 },
+          { paddingBottom: Math.max(insets.bottom, 22) + 18 },
         ]}
         showsVerticalScrollIndicator={false}
       >
@@ -181,7 +192,14 @@ export const LookResultScreen: React.FC<LookResultScreenProps> = ({
             {result.paletteHexes.map((hex, i) => (
               <View key={`hex-${i}`} style={styles.swatchCol}>
                 <View style={[styles.swatchBlock, { backgroundColor: hex }]} />
-                <Text style={styles.swatchHex}>{hex}</Text>
+                <Text
+                  style={styles.swatchHex}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.75}
+                >
+                  {hex}
+                </Text>
               </View>
             ))}
           </View>
@@ -237,7 +255,10 @@ export const LookResultScreen: React.FC<LookResultScreenProps> = ({
           })}
         </View>
 
-        <Text style={styles.sectionHeader}>{t('look_recipe_steps')}</Text>
+        {/* Section Heading requested by user */}
+        <Text style={styles.sectionHeading}>
+          {t('look_alternatives_heading')}
+        </Text>
 
         {visibleSteps.length === 0 ? (
           <View style={styles.emptyBox}>
@@ -245,10 +266,12 @@ export const LookResultScreen: React.FC<LookResultScreenProps> = ({
           </View>
         ) : (
           <View style={styles.stepsWrap}>
-            {visibleSteps.map(({ step, match }) => {
+            {visibleSteps.map(({ step, match, alternatives }) => {
               const isOwned = match !== null;
+              const [primaryAlt, secondaryAlt] = alternatives;
               return (
                 <View key={step.id} style={styles.stepCard}>
+                  {/* Category + Shade Header */}
                   <View style={styles.stepTop}>
                     <View
                       style={[
@@ -257,17 +280,15 @@ export const LookResultScreen: React.FC<LookResultScreenProps> = ({
                       ]}
                     />
                     <View style={styles.stepInfo}>
-                      <View style={styles.stepTagRow}>
-                        <Text style={styles.stepCat}>
-                          {t(`cat_${step.category}`)}
-                        </Text>
-                        <Text style={styles.dotSep}>·</Text>
-                        <Text style={styles.stepFinish}>
-                          {t(`finish_${step.finish}`)}
-                        </Text>
-                      </View>
+                      <Text style={styles.stepCat}>
+                        {t(`cat_${step.category}`)} · {t(`finish_${step.finish}`)}
+                      </Text>
                       <Text style={styles.stepName}>{t(step.shadeKey)}</Text>
                     </View>
+                  </View>
+
+                  {/* Non-squeezing Status Pill Row */}
+                  <View style={styles.badgeWrap}>
                     <View
                       style={[
                         styles.statusBadge,
@@ -292,9 +313,84 @@ export const LookResultScreen: React.FC<LookResultScreenProps> = ({
                           : t('look_status_missing')}
                       </Text>
                     </View>
+                    <View style={styles.hexPill}>
+                      <Text style={styles.hexPillText}>{step.colorHex}</Text>
+                    </View>
                   </View>
 
                   <Text style={styles.stepTip}>{t(step.tipKey)}</Text>
+
+                  {/* Brand / Product / Shade Alternatives Box */}
+                  <View style={styles.altBox}>
+                    <View style={styles.altRow}>
+                      <View style={styles.altDetails}>
+                        <Text style={styles.altBrand}>{primaryAlt.brand}</Text>
+                        <Text style={styles.altProduct}>
+                          {primaryAlt.productName}
+                        </Text>
+                        <Text style={styles.altShade}>
+                          {t('look_alt_shade_label')}:{' '}
+                          <Text style={styles.altShadeValue}>
+                            {primaryAlt.shade}
+                          </Text>
+                        </Text>
+                      </View>
+                      {!isOwned ? (
+                        <Pressable
+                          onPress={() =>
+                            handleAddAlternativeToBag(step, primaryAlt)
+                          }
+                          style={({ pressed }) => [
+                            styles.altAddChip,
+                            pressed && styles.pressed,
+                          ]}
+                          accessibilityRole="button"
+                          accessibilityLabel={t('common_add_to_bag')}
+                        >
+                          <Ionicons
+                            name="add"
+                            size={16}
+                            color={COLORS.ctaStart}
+                          />
+                        </Pressable>
+                      ) : null}
+                    </View>
+
+                    <View style={styles.altDivider} />
+
+                    <View style={styles.altRow}>
+                      <View style={styles.altDetails}>
+                        <Text style={styles.altMoreLabel}>
+                          {t('look_alt_more_label')}
+                        </Text>
+                        <Text style={styles.altSecondaryText}>
+                          <Text style={styles.altSecondaryBrand}>
+                            {secondaryAlt.brand}
+                          </Text>{' '}
+                          {secondaryAlt.productName} — {secondaryAlt.shade}
+                        </Text>
+                      </View>
+                      {!isOwned ? (
+                        <Pressable
+                          onPress={() =>
+                            handleAddAlternativeToBag(step, secondaryAlt)
+                          }
+                          style={({ pressed }) => [
+                            styles.altAddChipSubtle,
+                            pressed && styles.pressed,
+                          ]}
+                          accessibilityRole="button"
+                          accessibilityLabel={t('common_add_to_bag')}
+                        >
+                          <Ionicons
+                            name="add"
+                            size={15}
+                            color={COLORS.brandText}
+                          />
+                        </Pressable>
+                      ) : null}
+                    </View>
+                  </View>
 
                   {isOwned ? (
                     <View style={styles.matchNote}>
@@ -303,13 +399,15 @@ export const LookResultScreen: React.FC<LookResultScreenProps> = ({
                         size={14}
                         color={COLORS.ownedText}
                       />
-                      <Text style={styles.matchNoteText} numberOfLines={1}>
+                      <Text style={styles.matchNoteText}>
                         {t('look_matched_with', { name: match.name })}
                       </Text>
                     </View>
                   ) : (
                     <Pressable
-                      onPress={() => handleAddStepToBag(step)}
+                      onPress={() =>
+                        handleAddAlternativeToBag(step, primaryAlt)
+                      }
                       style={({ pressed }) => [
                         styles.addStepBtn,
                         pressed && styles.pressed,
@@ -325,6 +423,17 @@ export const LookResultScreen: React.FC<LookResultScreenProps> = ({
             })}
           </View>
         )}
+
+        {/* Subtle Legal / Non-affiliation Disclaimer */}
+        <View style={styles.disclaimerBox}>
+          <Ionicons
+            name="information-circle-outline"
+            size={15}
+            color={COLORS.textMuted}
+            style={styles.disclaimerIcon}
+          />
+          <Text style={styles.disclaimerText}>{t('brand_disclaimer')}</Text>
+        </View>
 
         <View style={styles.footerBtns}>
           <GradientButton
@@ -489,7 +598,7 @@ const styles = StyleSheet.create({
     flex: 1,
     borderRadius: 16,
     paddingVertical: 12,
-    paddingHorizontal: 14,
+    paddingHorizontal: 12,
     alignItems: 'center',
   },
   ownedBox: {
@@ -511,6 +620,7 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.sansMedium,
     fontSize: 12,
     color: COLORS.ownedText,
+    textAlign: 'center',
   },
   missingCount: {
     fontFamily: FONTS.serifSemiBold,
@@ -521,12 +631,13 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.sansMedium,
     fontSize: 12,
     color: COLORS.missingText,
+    textAlign: 'center',
   },
   filterRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
-    marginBottom: 16,
+    marginBottom: 18,
   },
   filterPill: {
     paddingHorizontal: 13,
@@ -549,11 +660,11 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.sansSemiBold,
     color: COLORS.segmentActiveText,
   },
-  sectionHeader: {
-    fontFamily: FONTS.sansSemiBold,
-    fontSize: 11.5,
-    letterSpacing: 1.4,
-    color: COLORS.textSecondary,
+  sectionHeading: {
+    fontFamily: FONTS.serifSemiBold,
+    fontSize: 22,
+    lineHeight: 28,
+    color: COLORS.textPrimary,
     marginBottom: 12,
   },
   emptyBox: {
@@ -571,7 +682,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   stepsWrap: {
-    gap: 12,
+    gap: 14,
   },
   stepCard: {
     backgroundColor: COLORS.cardBg,
@@ -587,45 +698,42 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   stepSwatch: {
-    width: 42,
-    height: 42,
+    width: 44,
+    height: 44,
     borderRadius: 14,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.24)',
+    flexShrink: 0,
   },
   stepInfo: {
     flex: 1,
   },
-  stepTagRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    marginBottom: 2,
-  },
   stepCat: {
     fontFamily: FONTS.sansMedium,
-    fontSize: 11.5,
+    fontSize: 12,
+    lineHeight: 16,
     color: COLORS.textSecondary,
-  },
-  dotSep: {
-    color: COLORS.textMuted,
-  },
-  stepFinish: {
-    fontFamily: FONTS.sansRegular,
-    fontSize: 11.5,
-    color: COLORS.brandText,
+    marginBottom: 2,
   },
   stepName: {
     fontFamily: FONTS.sansSemiBold,
-    fontSize: 15,
+    fontSize: 15.5,
+    lineHeight: 21,
     color: COLORS.textPrimary,
+  },
+  badgeWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 10,
   },
   statusBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
     borderRadius: 999,
   },
   statusOwned: {
@@ -640,13 +748,26 @@ const styles = StyleSheet.create({
   },
   statusText: {
     fontFamily: FONTS.sansSemiBold,
-    fontSize: 11,
+    fontSize: 11.5,
   },
   statusTextOwned: {
     color: COLORS.ownedText,
   },
   statusTextMissing: {
     color: COLORS.missingText,
+  },
+  hexPill: {
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: COLORS.inputBg,
+    borderWidth: 1,
+    borderColor: COLORS.cardBorder,
+  },
+  hexPillText: {
+    fontFamily: FONTS.sansMedium,
+    fontSize: 11,
+    color: COLORS.textMuted,
   },
   stepTip: {
     fontFamily: FONTS.sansRegular,
@@ -655,52 +776,164 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
     marginBottom: 12,
   },
-  matchNote: {
+  altBox: {
+    backgroundColor: COLORS.inputBg,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(229, 187, 173, 0.16)',
+    padding: 13,
+    marginBottom: 12,
+  },
+  altRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 10,
+  },
+  altDetails: {
+    flex: 1,
+  },
+  altBrand: {
+    fontFamily: FONTS.sansSemiBold,
+    fontSize: 11.5,
+    letterSpacing: 0.4,
+    color: COLORS.ctaMid,
+    marginBottom: 2,
+  },
+  altProduct: {
+    fontFamily: FONTS.sansSemiBold,
+    fontSize: 14.5,
+    lineHeight: 20,
+    color: COLORS.textPrimary,
+  },
+  altShade: {
+    fontFamily: FONTS.sansRegular,
+    fontSize: 12.5,
+    lineHeight: 17,
+    color: COLORS.textSecondary,
+    marginTop: 2,
+  },
+  altShadeValue: {
+    fontFamily: FONTS.sansMedium,
+    color: COLORS.brandText,
+  },
+  altDivider: {
+    height: 1,
+    backgroundColor: COLORS.divider,
+    marginVertical: 10,
+  },
+  altMoreLabel: {
+    fontFamily: FONTS.sansMedium,
+    fontSize: 10.5,
+    color: COLORS.textMuted,
+    marginBottom: 2,
+  },
+  altSecondaryText: {
+    fontFamily: FONTS.sansRegular,
+    fontSize: 12.5,
+    lineHeight: 18,
+    color: COLORS.textSecondary,
+  },
+  altSecondaryBrand: {
+    fontFamily: FONTS.sansSemiBold,
+    color: COLORS.brandText,
+  },
+  altAddChip: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: COLORS.secondaryBg,
+    borderWidth: 1,
+    borderColor: COLORS.secondaryBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  altAddChipSubtle: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: COLORS.iconCircleBg,
+    borderWidth: 1,
+    borderColor: COLORS.iconCircleBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  matchNote: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
     gap: 6,
     backgroundColor: 'rgba(127, 209, 174, 0.08)',
     borderRadius: 12,
     paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingVertical: 9,
   },
   matchNoteText: {
     flex: 1,
     fontFamily: FONTS.sansMedium,
     fontSize: 12.5,
+    lineHeight: 18,
     color: COLORS.ownedText,
   },
   addStepBtn: {
-    height: 40,
+    minHeight: 42,
     borderRadius: 999,
     backgroundColor: COLORS.secondaryBg,
     borderWidth: 1,
     borderColor: COLORS.secondaryBorder,
     alignItems: 'center',
     justifyContent: 'center',
+    paddingVertical: 9,
+    paddingHorizontal: 16,
   },
   addStepText: {
     fontFamily: FONTS.sansSemiBold,
-    fontSize: 13,
+    fontSize: 13.5,
     color: COLORS.ctaStart,
+    textAlign: 'center',
+  },
+  disclaimerBox: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    backgroundColor: 'rgba(45, 14, 24, 0.55)',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(229, 187, 173, 0.12)',
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    marginTop: 18,
+  },
+  disclaimerIcon: {
+    marginTop: 1,
+  },
+  disclaimerText: {
+    flex: 1,
+    fontFamily: FONTS.sansRegular,
+    fontSize: 11.5,
+    lineHeight: 17,
+    color: COLORS.textMuted,
   },
   footerBtns: {
     gap: 12,
-    marginTop: 24,
+    marginTop: 18,
   },
   secondaryBtn: {
-    height: 52,
+    minHeight: 52,
     borderRadius: 999,
     backgroundColor: COLORS.secondaryBg,
     borderWidth: 1,
     borderColor: COLORS.secondaryBorder,
     alignItems: 'center',
     justifyContent: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 18,
   },
   secondaryBtnText: {
     fontFamily: FONTS.sansSemiBold,
     fontSize: 15,
     color: COLORS.textPrimary,
+    textAlign: 'center',
   },
   pressed: {
     opacity: 0.78,

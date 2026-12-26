@@ -67,7 +67,7 @@ export const ToastBanner: React.FC<ToastBannerProps> = ({ toast, onDismiss }) =>
       ]}
     >
       <Ionicons name="checkmark-circle" size={18} color={COLORS.ctaMid} />
-      <Text style={styles.text} numberOfLines={2}>
+      <Text style={styles.text}>
         {toast.text}
       </Text>
     </Animated.View>

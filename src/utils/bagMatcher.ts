@@ -11,7 +11,8 @@ const CATEGORY_KEYWORDS: Array<{ category: MakeupCategory; words: string[]; defa
   {
     category: 'blush',
     words: [
-      'allık', 'allik', 'blush', 'rouge', 'rubor', 'cheek', 'チーク', '블러셔', 'orgasm',
+      'allık', 'allik', 'blush', 'rouge', 'rubor', 'cheek', 'チーク', '블러셔',
+      'orgasm', 'soft pinch', 'rosy glow', 'cheek pop', 'baked blush', 'double-take blush',
     ],
     defaultHex: '#C97B80',
   },
@@ -20,7 +21,10 @@ const CATEGORY_KEYWORDS: Array<{ category: MakeupCategory; words: string[]; defa
     words: [
       'ruj', 'lipstick', 'lip', 'lip gloss', 'lip liner', 'lipliner', 'dudak', 'dudak kalemi',
       'gloss', 'lip tint', 'tint', 'lippenstift', 'lèvres', 'labial', 'rossetto', 'batom',
-      'リップ', '립', '틴트', 'velvet teddy',
+      'リップ', '립', '틴트', 'velvet teddy', 'pillow talk', 'ruby woo', 'black honey',
+      'almost lipstick', 'matte ink', 'lip cream', 'butter gloss', 'gloss bomb', 'chachatint',
+      'color sensational', 'super lustrous', 'powermatte', 'rouge dior', 'volupté shine',
+      'rum raisin', 'black cherry',
     ],
     defaultHex: '#8E3348',
   },
@@ -28,7 +32,7 @@ const CATEGORY_KEYWORDS: Array<{ category: MakeupCategory; words: string[]; defa
     category: 'eye_liner_mascara',
     words: [
       'maskara', 'mascara', 'rimel', 'eyeliner', 'göz kalemi', 'goz kalemi', 'kajal',
-      'liner', 'lash', 'sky high', 'マスカラ', '마스카라', 'delineador', 'máscara',
+      'liner', 'lash', 'sky high', 'telescopic', 'マスカラ', '마스카라', 'delineador', 'máscara',
     ],
     defaultHex: '#2C1E1B',
   },
@@ -37,6 +41,7 @@ const CATEGORY_KEYWORDS: Array<{ category: MakeupCategory; words: string[]; defa
     words: [
       'far', 'eyeshadow', 'shadow', 'palet', 'palette', 'lidschatten', 'ombretto',
       'sombra', 'oogschaduw', 'アイシャドウ', '섀도우', 'fard',
+      'eyes to mesmerise', 'moondust', 'shadow stick', 'color tattoo', 'naked heat',
     ],
     defaultHex: '#7A5458',
   },
@@ -45,6 +50,7 @@ const CATEGORY_KEYWORDS: Array<{ category: MakeupCategory; words: string[]; defa
     words: [
       'highlighter', 'aydınlatıcı', 'aydinlatici', 'bronzer', 'kontür', 'kontur', 'contour',
       'illuminante', 'iluminador', 'bronzing', 'ハイライト', '하이라이터', '브론저', 'hoola',
+      'flawless filter', 'liquid luminizer', 'mineralize skinfinish', 'butter bronzer',
     ],
     defaultHex: '#D8B28E',
   },
@@ -54,6 +60,7 @@ const CATEGORY_KEYWORDS: Array<{ category: MakeupCategory; words: string[]; defa
       'fondöten', 'fondoten', 'foundation', 'fit me', 'concealer', 'kapatıcı', 'kapatici',
       'bb', 'cc', 'primer', 'pudra', 'powder', 'serum tint', 'skin tint', 'teint',
       'fondotinta', 'ファンデ', '파운데이션', '쿠션', 'base', 'cushion',
+      'luminous silk', 'double wear', 'tinted serum',
     ],
     defaultHex: '#DBB49B',
   },

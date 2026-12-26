@@ -61,14 +61,14 @@ Başlık *"Cilt alt tonunu keşfet, imza paletini bul."* olarak güncellenir; ke
 | **`Selfie çek` (Koyu Bordo Buton)** | Ön kamerayı açarak selfie çeker, alt ton/kontrast/mevsim sınıflandırmasını yapıp `UndertoneResultScreen` ekranını açar. İzin yoksa veya kamera yoksa galeri/örnek önizleme seçeneklerini gösterir. |
 
 ### 3.3. Görünüm Reçetesi ve Alışveriş Sepeti (`LookResultScreen`)
-Fotoğraftan çıkarılan gerçek renk paleti (5 HEX tonu), genel bitiş stili, görünüm adı ve 6 uygulama adımı (Ten, Allık, Far, Eyeliner & Rimel, Dudak, Aydınlatıcı & Bronzer) çanta eşleştirme durumuyla birlikte listelenir.
+Fotoğraftan çıkarılan gerçek renk paleti (5 HEX tonu), genel bitiş stili, görünüm adı ve **`Benzer etki için alternatifler`** başlığı altında 6 ürün adımı (Ten, Allık, Far, Eyeliner & Rimel, Dudak, Aydınlatıcı & Bronzer) çanta eşleştirme durumuyla birlikte listelenir. Her adımda benzer etkiyi veren 2 alternatif ürün **marka, ürün adı ve ton** bilgisiyle (ör. `L'Oréal Paris Telescopic Mascara — Carbon Black`) salt metin olarak sunulur. Ekranın altında ve Ayarlar > Hakkında bölümünde *"Önerilen ürünler bilgilendirme amaçlıdır; adı geçen markalarla resmi bir iş birliğimiz bulunmamaktadır."* ibaresi sade bir tasarımla yer alır.
 
 | Buton / Kontrol | Tıklanınca Ne Olur? |
 |---|---|
-| **Geri (`<`)** | Önceki ekrana (`Analiz et` veya `Kaydedilenler`) döner. |
+| **Geri (`<`)** | Önceki ekrana (`Analiz et`, `Kaydedilenler` veya `Ayarlar`) döner. |
 | **Yer İmi (`Kaydet` / `Kayıttan çıkar`)** | Görünüm reçetesini ve alışveriş listesini `Kaydedilenler` listesine ekler veya çıkarır; bildirim bandı gösterir. |
 | **Filtre Hapları (`Tümü` / `Eksikler` / `Çantamdakiler`)** | Reçetedeki 6 ürünü tümü, yalnızca eksik alınacaklar veya çantada zaten bulunanlar olarak filtreler. |
-| **Adım İçindeki `+ Çantama Ekle`** | Eksik ürünü rengi, kategorisi ve bitişiyle tek dokunuşla `Makyaj Çantam` listesine ekler ve adım durumunu anında `Çantanda Var` olarak günceller. |
+| **Alternatif Yanındaki `+` veya `+ Çantama Ekle`** | Seçilen alternatif ürünü (marka, ürün adı ve tonuyla), kategorisi ve bitişiyle tek dokunuşla `Makyaj Çantam` listesine ekler ve adım durumunu anında `Çantanda Var` olarak günceller. |
 | **`Reçeteyi Kaydet` (Alt Ana Buton)** | Görünümü `Kaydedilenler` listesine kaydeder (zaten kayıtlıysa kaldırır). |
 | **`Yeni Fotoğraf Analiz Et`** | Kullanıcıyı `Analiz et` ekranına geri götürür. |
 

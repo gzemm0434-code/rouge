@@ -47,7 +47,7 @@ export const GradientButton: React.FC<GradientButtonProps> = ({
         ) : (
           <>
             {leftIcon}
-            <Text style={styles.label} numberOfLines={1}>
+            <Text style={styles.label}>
               {label}
             </Text>
           </>
@@ -64,18 +64,22 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   gradient: {
-    height: 54,
+    minHeight: 54,
     borderRadius: 999,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 9,
-    paddingHorizontal: 22,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
   },
   label: {
+    flexShrink: 1,
     fontFamily: FONTS.sansSemiBold,
-    fontSize: 15.5,
+    fontSize: 15,
+    lineHeight: 20,
     color: COLORS.ctaText,
+    textAlign: 'center',
     includeFontPadding: false,
   },
   disabled: {

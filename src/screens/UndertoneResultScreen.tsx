@@ -94,7 +94,7 @@ export const UndertoneResultScreen: React.FC<UndertoneResultScreenProps> = ({
               <View
                 style={[styles.swatchColor, { backgroundColor: sw.colorHex }]}
               />
-              <Text style={styles.swatchTileName} numberOfLines={2}>
+              <Text style={styles.swatchTileName}>
                 {t(sw.shadeKey)}
               </Text>
             </Pressable>
@@ -114,7 +114,12 @@ export const UndertoneResultScreen: React.FC<UndertoneResultScreenProps> = ({
         >
           <Ionicons name="chevron-back" size={22} color={COLORS.textPrimary} />
         </Pressable>
-        <Text style={styles.headerTitle} numberOfLines={1}>
+        <Text
+          style={styles.headerTitle}
+          numberOfLines={2}
+          adjustsFontSizeToFit
+          minimumFontScale={0.82}
+        >
           {t('undertone_result_title')}
         </Text>
         <Pressable
@@ -166,13 +171,23 @@ export const UndertoneResultScreen: React.FC<UndertoneResultScreenProps> = ({
               <View style={styles.statChips}>
                 <View style={styles.statChip}>
                   <Text style={styles.statChipLabel}>{t('undertone_label')}</Text>
-                  <Text style={styles.statChipValue}>
+                  <Text
+                    style={styles.statChipValue}
+                    numberOfLines={2}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.8}
+                  >
                     {t(`undertone_${result.undertone}`)}
                   </Text>
                 </View>
                 <View style={styles.statChip}>
                   <Text style={styles.statChipLabel}>{t('contrast_label')}</Text>
-                  <Text style={styles.statChipValue}>
+                  <Text
+                    style={styles.statChipValue}
+                    numberOfLines={2}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.8}
+                  >
                     {t(`contrast_${result.contrast}`)}
                   </Text>
                 </View>
@@ -524,32 +539,35 @@ const styles = StyleSheet.create({
   },
   swatchRow: {
     flexDirection: 'row',
-    gap: 8,
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    rowGap: 10,
   },
   swatchTile: {
-    flex: 1,
+    width: '48.2%',
     alignItems: 'center',
-    padding: 6,
-    borderRadius: 14,
+    padding: 8,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: 'transparent',
+    borderColor: 'rgba(229, 187, 173, 0.1)',
+    backgroundColor: COLORS.inputBg,
   },
   swatchTileActive: {
-    backgroundColor: 'rgba(240, 215, 201, 0.1)',
-    borderColor: 'rgba(240, 215, 201, 0.45)',
+    backgroundColor: 'rgba(240, 215, 201, 0.12)',
+    borderColor: 'rgba(240, 215, 201, 0.5)',
   },
   swatchColor: {
     width: '100%',
-    height: 46,
+    height: 48,
     borderRadius: 12,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.2)',
-    marginBottom: 6,
+    marginBottom: 8,
   },
   swatchTileName: {
-    fontFamily: FONTS.sansRegular,
-    fontSize: 10.5,
-    lineHeight: 14,
+    fontFamily: FONTS.sansMedium,
+    fontSize: 12,
+    lineHeight: 16,
     color: COLORS.textSecondary,
     textAlign: 'center',
   },

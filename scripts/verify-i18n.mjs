@@ -248,6 +248,9 @@ const edgeCases = [
   ['Bobbi Brown Lip Gloss', 'lip'],
   ['MAC Eyeshadow', 'eyeshadow'],
   ['Safari Bronzer', 'highlighter_bronzer'],
+  ["L'Oréal Paris Telescopic Mascara — Carbon Black", 'eye_liner_mascara'],
+  ['Clinique Almost Lipstick — Black Honey', 'lip'],
+  ['Rare Beauty Soft Pinch Liquid Blush — Hope', 'blush'],
 ];
 for (const [label, expectedCat] of edgeCases) {
   const got = bagMod.inferCategoryFromName(label).category;
@@ -273,6 +276,31 @@ if (farMatch !== null) {
   fail(`matchLookStepWithBag must return null for distant colors, got ${farMatch.name}`);
 }
 
+// 7b. Verify product alternatives cover every shade_* key in tr.ts with 2 complete brand/product/shade entries
+const altMod = loadTsModule('src/data/productAlternatives.ts');
+const shadeKeys = baseKeys.filter((k) => k.startsWith('shade_'));
+for (const sk of shadeKeys) {
+  const pair = altMod.PRODUCT_ALTERNATIVES?.[sk];
+  if (!Array.isArray(pair) || pair.length < 2) {
+    fail(`PRODUCT_ALTERNATIVES missing 2 alternatives for '${sk}'`);
+    continue;
+  }
+  for (const item of pair) {
+    if (!item?.brand?.trim() || !item?.productName?.trim() || !item?.shade?.trim()) {
+      fail(`PRODUCT_ALTERNATIVES['${sk}'] has incomplete entry: ${JSON.stringify(item)}`);
+    }
+  }
+}
+if (dicts.tr?.look_alternatives_heading !== 'Benzer etki için alternatifler') {
+  fail(`tr.ts look_alternatives_heading mismatch: got '${dicts.tr?.look_alternatives_heading}'`);
+}
+if (
+  dicts.tr?.brand_disclaimer !==
+  'Önerilen ürünler bilgilendirme amaçlıdır; adı geçen markalarla resmi bir iş birliğimiz bulunmamaktadır.'
+) {
+  fail(`tr.ts brand_disclaimer mismatch: got '${dicts.tr?.brand_disclaimer}'`);
+}
+
 // 8. Assets exist
 for (const asset of ['icon.png', 'adaptive-icon.png', 'splash-icon.png', 'favicon.png']) {
   const assetPath = path.join(root, 'assets', asset);
@@ -294,5 +322,5 @@ if (errors > 0) {
 }
 
 console.log(
-  `\nPASS: ${expectedLocales.length} locales (${baseKeys.length} keys each), zero Tier 1 wording, zero Alert.alert, app.json & eas.json & CNG hygiene verified, PLAN.md present, assets present, bag matcher & base64 unit tests passed!`
+  `\nPASS: ${expectedLocales.length} locales (${baseKeys.length} keys each), ${shadeKeys.length} shade alternatives (2 each), exact heading & disclaimer, zero Tier 1 wording, zero Alert.alert, app.json & eas.json & CNG hygiene verified, PLAN.md present, assets present, bag matcher & base64 unit tests passed!`
 );
