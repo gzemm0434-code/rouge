@@ -175,18 +175,34 @@ function sampleRegion(
 }
 
 async function decodeResizedImage(uri: string): Promise<jpeg.DecodedJpeg | null> {
-  try {
-    const resized = await manipulateAsync(
-      uri,
-      [{ resize: { width: 96 } }],
-      { compress: 0.78, format: SaveFormat.JPEG, base64: true }
-    );
-    if (!resized.base64) return null;
-    const raw = base64ToUint8Array(resized.base64);
-    return jpeg.decode(raw, { useTArray: true, formatAsRGBA: true, tolerantDecoding: true });
-  } catch {
-    return null;
+  const attempts = [
+    { width: 96, compress: 0.8 },
+    { width: 64, compress: 0.65 },
+  ];
+
+  for (const attempt of attempts) {
+    try {
+      const resized = await manipulateAsync(
+        uri,
+        [{ resize: { width: attempt.width } }],
+        { compress: attempt.compress, format: SaveFormat.JPEG, base64: true }
+      );
+      if (!resized.base64) continue;
+      const raw = base64ToUint8Array(resized.base64);
+      const decoded = jpeg.decode(raw, {
+        useTArray: true,
+        formatAsRGBA: true,
+        tolerantDecoding: true,
+      });
+      if (decoded && decoded.width > 0 && decoded.height > 0 && decoded.data.length >= 4) {
+        return decoded;
+      }
+    } catch {
+      // retry with smaller target resolution
+    }
   }
+
+  return null;
 }
 
 function classifyWarmth(rgb: RGB): { undertone: UndertoneType; warmthScore: number } {
@@ -353,72 +369,370 @@ function makeStep(
   return { id, category, finish, colorHex, shadeKey, tipKey };
 }
 
+function colorDistanceRgb(a: RGB, b: RGB): number {
+  const dr = a.r - b.r;
+  const dg = a.g - b.g;
+  const db = a.b - b.b;
+  return Math.sqrt(dr * dr + dg * dg + db * db);
+}
+
+function rgbToHsl({ r, g, b }: RGB): { h: number; s: number; l: number } {
+  const rn = r / 255;
+  const gn = g / 255;
+  const bn = b / 255;
+  const max = Math.max(rn, gn, bn);
+  const min = Math.min(rn, gn, bn);
+  const delta = max - min;
+  const l = (max + min) / 2;
+
+  if (delta === 0) {
+    return { h: 0, s: 0, l };
+  }
+
+  const s = l > 0.5 ? delta / (2 - max - min) : delta / (max + min);
+  let h = 0;
+  if (max === rn) {
+    h = ((gn - bn) / delta + (gn < bn ? 6 : 0)) * 60;
+  } else if (max === gn) {
+    h = ((bn - rn) / delta + 2) * 60;
+  } else {
+    h = ((rn - gn) / delta + 4) * 60;
+  }
+  return { h, s, l };
+}
+
+interface Box {
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+}
+
+function subBox(face: Box, fx0: number, fx1: number, fy0: number, fy1: number): Box {
+  const fw = face.x1 - face.x0;
+  const fh = face.y1 - face.y0;
+  return {
+    x0: face.x0 + fw * fx0,
+    x1: face.x0 + fw * fx1,
+    y0: face.y0 + fh * fy0,
+    y1: face.y0 + fh * fy1,
+  };
+}
+
+function pixelAt(data: Uint8Array, width: number, x: number, y: number): RGB {
+  const idx = (y * width + x) * 4;
+  return { r: data[idx], g: data[idx + 1], b: data[idx + 2] };
+}
+
+function forEachPixelInBox(
+  width: number,
+  height: number,
+  box: Box,
+  cb: (x: number, y: number) => void
+): void {
+  const x0 = Math.max(0, Math.floor(width * box.x0));
+  const x1 = Math.min(width - 1, Math.floor(width * box.x1));
+  const y0 = Math.max(0, Math.floor(height * box.y0));
+  const y1 = Math.min(height - 1, Math.floor(height * box.y1));
+  for (let y = y0; y <= y1; y++) {
+    for (let x = x0; x <= x1; x++) {
+      cb(x, y);
+    }
+  }
+}
+
+function detectFaceBounds(data: Uint8Array, width: number, height: number): Box {
+  const xs: number[] = [];
+  const ys: number[] = [];
+
+  forEachPixelInBox(width, height, { x0: 0.06, x1: 0.94, y0: 0.04, y1: 0.96 }, (x, y) => {
+    const rgb = pixelAt(data, width, x, y);
+    if (isSkinToneYCbCr(rgb)) {
+      xs.push(x / width);
+      ys.push(y / height);
+    }
+  });
+
+  if (xs.length >= Math.max(24, width * height * 0.06)) {
+    xs.sort((a, b) => a - b);
+    ys.sort((a, b) => a - b);
+    let x0 = xs[Math.floor(xs.length * 0.1)] ?? 0.18;
+    let x1 = xs[Math.floor(xs.length * 0.9)] ?? 0.82;
+    let y0 = ys[Math.floor(ys.length * 0.08)] ?? 0.12;
+    let y1 = ys[Math.floor(ys.length * 0.92)] ?? 0.88;
+
+    const minW = 0.36;
+    const minH = 0.42;
+    if (x1 - x0 < minW) {
+      const cx = (x0 + x1) / 2;
+      x0 = Math.max(0.05, cx - minW / 2);
+      x1 = Math.min(0.95, cx + minW / 2);
+    }
+    if (y1 - y0 < minH) {
+      const cy = (y0 + y1) / 2;
+      y0 = Math.max(0.04, cy - minH / 2);
+      y1 = Math.min(0.96, cy + minH / 2);
+    }
+    return { x0, x1, y0, y1 };
+  }
+
+  return { x0: 0.18, x1: 0.82, y0: 0.12, y1: 0.88 };
+}
+
+function meanRgb(pixels: RGB[], fallback: RGB): RGB {
+  if (pixels.length === 0) return fallback;
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  for (const px of pixels) {
+    r += px.r;
+    g += px.g;
+    b += px.b;
+  }
+  return {
+    r: clampByte(r / pixels.length),
+    g: clampByte(g / pixels.length),
+    b: clampByte(b / pixels.length),
+  };
+}
+
+function classifyLipShade(lipRgb: RGB, finish: MakeupFinish): ShadeKey {
+  const { h, s, l } = rgbToHsl(lipRgb);
+  const rb = lipRgb.r - lipRgb.b;
+
+  if (l < 0.31 && (h >= 315 || h <= 22)) {
+    if (rb >= 45 && s >= 0.36) return 'shade_lip_garnet';
+    if (h >= 305 && h <= 348) return 'shade_lip_velvet_berry';
+    return 'shade_lip_fig';
+  }
+  if (finish === 'glossy' && ((s < 0.30 && l >= 0.48) || (h >= 16 && h <= 45 && s < 0.46 && l >= 0.46))) {
+    return 'shade_lip_honey_nude';
+  }
+  if (s >= 0.48 && (h >= 344 || h <= 14) && l >= 0.28 && l <= 0.58) {
+    return 'shade_lip_cherry';
+  }
+  if (h >= 10 && h <= 32 && s >= 0.42 && l >= 0.46) {
+    return 'shade_lip_coral_tint';
+  }
+  if (h >= 6 && h <= 29 && s >= 0.28 && l < 0.52) {
+    return 'shade_lip_terracotta';
+  }
+  if (h >= 18 && h <= 44 && l >= 0.34) {
+    return 'shade_lip_cinnamon';
+  }
+  if (h >= 295 && h < 342 && s >= 0.20) {
+    return l < 0.44 ? 'shade_lip_velvet_berry' : 'shade_lip_mauve_silk';
+  }
+  if ((h >= 336 || h <= 12) && s < 0.48) {
+    return 'shade_lip_rose_nude';
+  }
+  if (l < 0.42) {
+    return 'shade_lip_fig';
+  }
+  return 'shade_lip_honey_nude';
+}
+
+function classifyBlushShade(cheekRgb: RGB): ShadeKey {
+  const { h, l } = rgbToHsl(cheekRgb);
+  if (h >= 12 && h <= 39 && l >= 0.52) return 'shade_blush_peach';
+  if (h >= 8 && h <= 34 && l < 0.52) return 'shade_blush_terracotta';
+  if (h >= 292 && h < 336 && l >= 0.47) return 'shade_blush_mauve';
+  if ((h >= 304 || h <= 12) && l < 0.46) return 'shade_blush_berry';
+  return 'shade_blush_rosewood';
+}
+
+function classifyEyeShade(eyeRgb: RGB, shimmerRatio: number): ShadeKey {
+  const { h, s, l } = rgbToHsl(eyeRgb);
+  if (l >= 0.62 || (shimmerRatio > 0.14 && l >= 0.52 && s < 0.42)) {
+    return 'shade_eye_champagne';
+  }
+  if (s < 0.16 && l < 0.52) {
+    return 'shade_eye_slate';
+  }
+  if (h >= 272 && h <= 346 && s >= 0.15) {
+    return 'shade_eye_plum';
+  }
+  if (h >= 16 && h <= 48 && s >= 0.28 && l >= 0.34) {
+    return 'shade_eye_bronze';
+  }
+  if (l < 0.35) {
+    return 'shade_eye_cocoa';
+  }
+  return 'shade_eye_taupe';
+}
+
+function classifyContourShade(
+  contourRgb: RGB,
+  skinRgb: RGB,
+  undertone: UndertoneType
+): ShadeKey {
+  const l = rgbToHsl(contourRgb).l;
+  const skinL = rgbToHsl(skinRgb).l;
+  if (l < 0.30 || skinL < 0.42) return 'shade_contour_deep_sculpt';
+  if (undertone === 'cool' && contourRgb.r - contourRgb.b < 32) {
+    return 'shade_contour_cool_ash';
+  }
+  if (undertone === 'warm' || contourRgb.r - contourRgb.b >= 42) {
+    return 'shade_contour_warm_sculpt';
+  }
+  return 'shade_contour_soft_taupe';
+}
+
+function classifyGlowShade(glowRgb: RGB, undertone: UndertoneType): ShadeKey {
+  if (undertone === 'cool' || glowRgb.r - glowRgb.b < 18) {
+    return 'shade_glow_pearl';
+  }
+  if (undertone === 'warm' || glowRgb.r - glowRgb.b >= 36) {
+    return 'shade_glow_gold';
+  }
+  return 'shade_glow_champagne';
+}
+
+interface LookMetrics {
+  skinRgb: RGB;
+  skinLum: number;
+  baseSpecRatio: number;
+  baseVariance: number;
+  eyePigment: RGB;
+  eyeDelta: number;
+  eyeDarkRatio: number;
+  eyeStrongBlackRatio: number;
+  eyeShimmerRatio: number;
+  cheekPigment: RGB;
+  cheekRedDelta: number;
+  cheekColorDelta: number;
+  contourRgb: RGB;
+  contourCount: number;
+  contourDepthDrop: number;
+  glowRgb: RGB;
+  glowSpecRatio: number;
+  lipPigment: RGB;
+  lipDelta: number;
+  lipSpecRatio: number;
+}
+
 function buildLookFromMetrics(
   imageUri: string | undefined,
-  eyeRgb: RGB,
-  cheekRgb: RGB,
-  lipRgb: RGB,
-  skinRgb: RGB,
-  specularRatio: number,
-  variance: number
+  metrics: LookMetrics
 ): LookAnalysisResult {
-  const { undertone } = classifyWarmth(skinRgb);
-  const lipLum = luminance(lipRgb);
-  const cheekWarmth = cheekRgb.r - cheekRgb.b;
-  const eyeLum = luminance(eyeRgb);
+  const {
+    skinRgb,
+    skinLum,
+    baseSpecRatio,
+    baseVariance,
+    eyePigment,
+    eyeDelta,
+    eyeDarkRatio,
+    eyeStrongBlackRatio,
+    eyeShimmerRatio,
+    cheekPigment,
+    cheekRedDelta,
+    cheekColorDelta,
+    contourRgb,
+    contourCount,
+    contourDepthDrop,
+    glowRgb,
+    glowSpecRatio,
+    lipPigment,
+    lipDelta,
+    lipSpecRatio,
+  } = metrics;
 
+  const { undertone } = classifyWarmth(skinRgb);
   const overallFinish: MakeupFinish =
-    specularRatio > 0.16
+    baseSpecRatio > 0.14 || glowSpecRatio > 0.18
       ? 'dewy'
-      : specularRatio > 0.08
+      : baseSpecRatio > 0.07 || lipSpecRatio > 0.10
       ? 'satin'
-      : variance < 24
+      : baseVariance < 24
       ? 'matte'
       : 'velvet';
 
-  let lookStyleKey: LookStyleKey = 'velvet_burgundy';
-  if (lipLum < 88 && cheekWarmth < 42) lookStyleKey = 'velvet_burgundy';
-  else if (lipLum < 105 && eyeLum < 95) lookStyleKey = 'berry_espresso';
-  else if (undertone === 'warm' && cheekWarmth > 48) lookStyleKey = 'sunkissed_bronze';
-  else if (specularRatio > 0.14 && lipLum >= 120) lookStyleKey = 'champagne_editorial';
-  else if (undertone === 'cool' || lipRgb.b > lipRgb.g + 12) lookStyleKey = 'soft_rose_glow';
-  else lookStyleKey = 'mocha_satin';
+  const lipFinish: MakeupFinish =
+    lipSpecRatio > 0.08
+      ? 'glossy'
+      : overallFinish === 'matte' && lipSpecRatio < 0.03
+      ? 'matte'
+      : lipDelta > 52 && lipSpecRatio < 0.05
+      ? 'velvet'
+      : 'satin';
 
-  const baseHex = rgbToHex(mixRgb(skinRgb, { r: 222, g: 186, b: 162 }, 0.35));
-  const blushHex = rgbToHex(mixRgb(cheekRgb, { r: 192, g: 108, b: 112 }, 0.35));
-  const eyeHex = rgbToHex(mixRgb(eyeRgb, { r: 112, g: 76, b: 78 }, 0.35));
-  const lipHex = rgbToHex(mixRgb(lipRgb, { r: 128, g: 42, b: 58 }, 0.35));
-  const glowHex = overallFinish === 'dewy' ? '#EBCBB4' : '#DEC0AC';
-  const linerHex = eyeLum < 105 ? '#26181A' : '#3C2621';
+  const lipShade = classifyLipShade(lipPigment, lipFinish);
+  const blushShade = classifyBlushShade(cheekPigment);
+  const eyeShade = classifyEyeShade(eyePigment, eyeShimmerRatio);
+  const glowShade = classifyGlowShade(glowRgb, undertone);
+  const contourShade = classifyContourShade(contourRgb, skinRgb, undertone);
 
-  const blushShade: ShadeKey =
-    undertone === 'warm'
-      ? 'shade_blush_peach'
-      : undertone === 'cool'
-      ? 'shade_blush_berry'
-      : 'shade_blush_rosewood';
+  const eyeLum = luminance(eyePigment);
+  const lipLum = luminance(lipPigment);
+  const hasEyeshadow =
+    eyeDelta > 26 ||
+    eyeShimmerRatio > 0.08 ||
+    (eyeDarkRatio > 0.18 && eyeDelta > 18);
+  const hasLinerMascara = eyeDarkRatio > 0.06 || eyeStrongBlackRatio > 0.025;
+  const hasBlush =
+    cheekRedDelta > 6 ||
+    (cheekColorDelta > 22 && saturation(cheekPigment) > saturation(skinRgb) + 0.04);
+  const hasContour =
+    contourCount >= 6 &&
+    contourDepthDrop >= 22 &&
+    contourDepthDrop <= 118 &&
+    saturation(contourRgb) < 0.62;
+  const hasHighlighter = glowSpecRatio >= 0.07 || baseSpecRatio >= 0.13;
 
-  const eyeShade: ShadeKey =
-    lookStyleKey === 'sunkissed_bronze'
-      ? 'shade_eye_bronze'
-      : lookStyleKey === 'velvet_burgundy' || lookStyleKey === 'berry_espresso'
-      ? 'shade_eye_plum'
-      : lookStyleKey === 'champagne_editorial'
-      ? 'shade_eye_champagne'
-      : 'shade_eye_taupe';
+  let lookStyleKey: LookStyleKey = 'mocha_satin';
+  if (
+    lipShade === 'shade_lip_velvet_berry' ||
+    lipShade === 'shade_lip_garnet' ||
+    (eyeShade === 'shade_eye_plum' && lipLum < 110)
+  ) {
+    lookStyleKey =
+      eyeShade === 'shade_eye_cocoa' || undertone === 'warm'
+        ? 'berry_espresso'
+        : 'velvet_burgundy';
+  } else if (
+    (lipShade === 'shade_lip_fig' || eyeShade === 'shade_eye_cocoa') &&
+    lipLum < 120
+  ) {
+    lookStyleKey = 'berry_espresso';
+  } else if (
+    eyeShade === 'shade_eye_bronze' ||
+    blushShade === 'shade_blush_terracotta' ||
+    lipShade === 'shade_lip_terracotta' ||
+    lipShade === 'shade_lip_coral_tint' ||
+    (undertone === 'warm' && cheekRedDelta > 5)
+  ) {
+    lookStyleKey = 'sunkissed_bronze';
+  } else if (
+    overallFinish === 'dewy' &&
+    (eyeShade === 'shade_eye_champagne' || lipShade === 'shade_lip_honey_nude' || lipFinish === 'glossy')
+  ) {
+    lookStyleKey = 'champagne_editorial';
+  } else if (
+    blushShade === 'shade_blush_mauve' ||
+    blushShade === 'shade_blush_rosewood' ||
+    lipShade === 'shade_lip_rose_nude' ||
+    lipShade === 'shade_lip_mauve_silk' ||
+    lipShade === 'shade_lip_cherry' ||
+    undertone === 'cool'
+  ) {
+    lookStyleKey = 'soft_rose_glow';
+  }
 
-  const lipShade: ShadeKey =
-    lookStyleKey === 'velvet_burgundy'
-      ? 'shade_lip_velvet_berry'
-      : lookStyleKey === 'berry_espresso'
-      ? 'shade_lip_fig'
-      : lookStyleKey === 'sunkissed_bronze'
-      ? 'shade_lip_terracotta'
-      : lookStyleKey === 'champagne_editorial'
-      ? 'shade_lip_honey_nude'
-      : lookStyleKey === 'soft_rose_glow'
-      ? 'shade_lip_rose_nude'
-      : 'shade_lip_cinnamon';
+  const baseHex = rgbToHex(skinRgb);
+  const blushHex = rgbToHex(cheekPigment);
+  const eyeHex = rgbToHex(eyePigment);
+  const lipHex = rgbToHex(lipPigment);
+  const contourHex = rgbToHex(contourRgb);
+  const glowHex =
+    glowShade === 'shade_glow_pearl'
+      ? rgbToHex(mixRgb(glowRgb, { r: 238, g: 226, b: 230 }, 0.35))
+      : glowShade === 'shade_glow_gold'
+      ? rgbToHex(mixRgb(glowRgb, { r: 214, g: 170, b: 122 }, 0.35))
+      : rgbToHex(mixRgb(glowRgb, { r: 236, g: 210, b: 186 }, 0.35));
+
+  const useObsidianLiner = eyeStrongBlackRatio >= 0.045 || eyeLum < Math.min(92, skinLum * 0.56);
+  const linerHex = useObsidianLiner ? '#23181A' : '#3E2822';
 
   const steps: LookStep[] = [
     makeStep(
@@ -429,47 +743,115 @@ function buildLookFromMetrics(
       overallFinish === 'dewy' ? 'shade_base_luminous' : 'shade_base_velvet',
       overallFinish === 'dewy' ? 'tip_base_dewy' : 'tip_base_velvet'
     ),
-    makeStep(
-      'step-blush',
-      'blush',
-      overallFinish === 'matte' ? 'matte' : 'satin',
-      blushHex,
-      blushShade,
-      lookStyleKey === 'soft_rose_glow' ? 'tip_blush_drape' : 'tip_blush_high'
-    ),
-    makeStep(
-      'step-eye',
-      'eyeshadow',
-      eyeLum > 125 ? 'shimmer' : 'velvet',
-      eyeHex,
-      eyeShade,
-      eyeLum < 105 ? 'tip_eye_smoke' : 'tip_eye_soft'
-    ),
-    makeStep(
-      'step-liner',
-      'eye_liner_mascara',
-      'matte',
-      linerHex,
-      eyeLum < 105 ? 'shade_liner_obsidian' : 'shade_liner_espresso',
-      'tip_liner_tightline'
-    ),
+  ];
+
+  if (hasBlush) {
+    steps.push(
+      makeStep(
+        'step-blush',
+        'blush',
+        overallFinish === 'dewy' ? 'dewy' : overallFinish === 'matte' ? 'matte' : 'satin',
+        blushHex,
+        blushShade,
+        lookStyleKey === 'soft_rose_glow' ? 'tip_blush_drape' : 'tip_blush_high'
+      )
+    );
+  }
+
+  if (hasEyeshadow) {
+    steps.push(
+      makeStep(
+        'step-eye',
+        'eyeshadow',
+        eyeShimmerRatio > 0.1 || eyeShade === 'shade_eye_champagne' || eyeShade === 'shade_eye_bronze'
+          ? 'shimmer'
+          : eyeLum < 105
+          ? 'velvet'
+          : 'matte',
+        eyeHex,
+        eyeShade,
+        eyeLum < 105 || eyeDarkRatio > 0.16 ? 'tip_eye_smoke' : 'tip_eye_soft'
+      )
+    );
+  }
+
+  if (hasLinerMascara) {
+    steps.push(
+      makeStep(
+        'step-liner',
+        'eye_liner_mascara',
+        'matte',
+        linerHex,
+        useObsidianLiner ? 'shade_liner_obsidian' : 'shade_liner_espresso',
+        'tip_liner_tightline'
+      )
+    );
+  }
+
+  steps.push(
     makeStep(
       'step-lip',
       'lip',
-      specularRatio > 0.14 ? 'glossy' : overallFinish === 'matte' ? 'matte' : 'velvet',
+      lipFinish,
       lipHex,
       lipShade,
-      specularRatio > 0.14 ? 'tip_lip_gloss' : 'tip_lip_blur'
-    ),
-    makeStep(
-      'step-glow',
-      'highlighter_bronzer',
-      'shimmer',
-      glowHex,
-      undertone === 'cool' ? 'shade_glow_pearl' : undertone === 'warm' ? 'shade_glow_gold' : 'shade_glow_champagne',
-      'tip_glow_points'
-    ),
-  ];
+      lipFinish === 'glossy' ? 'tip_lip_gloss' : 'tip_lip_blur'
+    )
+  );
+
+  if (hasContour) {
+    steps.push(
+      makeStep(
+        'step-contour',
+        'highlighter_bronzer',
+        overallFinish === 'matte' ? 'matte' : 'velvet',
+        contourHex,
+        contourShade,
+        'tip_swatch_contour'
+      )
+    );
+  }
+
+  if (hasHighlighter) {
+    steps.push(
+      makeStep(
+        'step-glow',
+        'highlighter_bronzer',
+        glowShade === 'shade_glow_gold' && overallFinish !== 'dewy' ? 'satin' : 'shimmer',
+        glowHex,
+        glowShade,
+        'tip_glow_points'
+      )
+    );
+  }
+
+  // Ensure every valid look includes at least 3 actionable steps (e.g. lash/liner definition)
+  if (steps.length < 3) {
+    steps.splice(
+      1,
+      0,
+      makeStep(
+        'step-liner',
+        'eye_liner_mascara',
+        'matte',
+        linerHex,
+        useObsidianLiner ? 'shade_liner_obsidian' : 'shade_liner_espresso',
+        'tip_liner_tightline'
+      )
+    );
+  }
+
+  const paletteCandidates = [lipHex, blushHex, eyeHex, contourHex, baseHex, glowHex];
+  const paletteHexes: string[] = [];
+  for (const hex of [
+    ...steps.map((s) => s.colorHex).filter((_, i) => i !== steps.findIndex((x) => x.id === 'step-liner')),
+    ...paletteCandidates,
+  ]) {
+    if (!paletteHexes.includes(hex)) {
+      paletteHexes.push(hex);
+    }
+    if (paletteHexes.length === 5) break;
+  }
 
   return {
     id: `look_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
@@ -479,36 +861,249 @@ function buildLookFromMetrics(
     lookStyleKey,
     overallFinish,
     undertoneHint: undertone,
-    paletteHexes: [lipHex, blushHex, eyeHex, baseHex, glowHex],
+    paletteHexes,
     steps,
   };
+}
+
+export function analyzeLookFromDecoded(
+  decoded: { width: number; height: number; data: Uint8Array },
+  imageUri?: string
+): LookAnalysisResult {
+  const { data, width, height } = decoded;
+  const face = detectFaceBounds(data, width, height);
+
+  // 1. Skin baseline from forehead & inner cheeks (excluding glare & shadows)
+  const skinBoxes = [
+    subBox(face, 0.34, 0.66, 0.08, 0.22),
+    subBox(face, 0.28, 0.43, 0.44, 0.57),
+    subBox(face, 0.57, 0.72, 0.44, 0.57),
+  ];
+  const skinSamples: RGB[] = [];
+  const allBaseLums: number[] = [];
+  let baseSpecCount = 0;
+  let baseTotal = 0;
+
+  for (const box of skinBoxes) {
+    forEachPixelInBox(width, height, box, (x, y) => {
+      const rgb = pixelAt(data, width, x, y);
+      const lum = luminance(rgb);
+      allBaseLums.push(lum);
+      baseTotal++;
+      if (lum > 208) baseSpecCount++;
+      if (lum >= 38 && lum <= 232 && isSkinToneYCbCr(rgb)) {
+        skinSamples.push(rgb);
+      }
+    });
+  }
+
+  const fallbackCenter = sampleRegion(data, width, height, 0.30, 0.70, 0.28, 0.70, false);
+  const skinRgb = meanRgb(skinSamples, fallbackCenter.avg);
+  const skinLum = luminance(skinRgb);
+  const skinRG = skinRgb.r - skinRgb.g;
+  const baseSpecRatio = baseTotal > 0 ? baseSpecCount / baseTotal : fallbackCenter.specularRatio;
+  const baseMeanLum =
+    allBaseLums.length > 0
+      ? allBaseLums.reduce((a, b) => a + b, 0) / allBaseLums.length
+      : skinLum;
+  const baseVariance =
+    allBaseLums.length > 0
+      ? Math.sqrt(
+          allBaseLums.reduce((acc, l) => acc + (l - baseMeanLum) * (l - baseMeanLum), 0) /
+            allBaseLums.length
+        )
+      : fallbackCenter.variance;
+
+  // 2. Eye & Lid analysis (both eyes)
+  const eyeBoxes = [
+    subBox(face, 0.16, 0.44, 0.20, 0.43),
+    subBox(face, 0.56, 0.84, 0.20, 0.43),
+  ];
+  let eyeTotal = 0;
+  let eyeDarkCount = 0;
+  let eyeStrongBlackCount = 0;
+  let eyeShimmerCount = 0;
+  let er = 0;
+  let eg = 0;
+  let eb = 0;
+  let eWeight = 0;
+
+  for (const box of eyeBoxes) {
+    forEachPixelInBox(width, height, box, (x, y) => {
+      const rgb = pixelAt(data, width, x, y);
+      const lum = luminance(rgb);
+      eyeTotal++;
+      if (lum < Math.max(40, skinLum * 0.48)) eyeDarkCount++;
+      if (lum < 48) eyeStrongBlackCount++;
+      if (lum > Math.min(238, skinLum + 32)) eyeShimmerCount++;
+
+      // Exclude deep lash/pupil black & specular blowout when sampling eyeshadow hue
+      if (lum >= Math.max(42, skinLum * 0.30) && lum <= 236) {
+        const dist = colorDistanceRgb(rgb, skinRgb);
+        const sat = saturation(rgb);
+        const w = 0.2 + dist * 0.08 + sat * 2.8;
+        er += rgb.r * w;
+        eg += rgb.g * w;
+        eb += rgb.b * w;
+        eWeight += w;
+      }
+    });
+  }
+
+  const eyePigment: RGB =
+    eWeight > 0
+      ? { r: clampByte(er / eWeight), g: clampByte(eg / eWeight), b: clampByte(eb / eWeight) }
+      : skinRgb;
+  const eyeDelta = colorDistanceRgb(eyePigment, skinRgb);
+  const eyeDarkRatio = eyeTotal > 0 ? eyeDarkCount / eyeTotal : 0;
+  const eyeStrongBlackRatio = eyeTotal > 0 ? eyeStrongBlackCount / eyeTotal : 0;
+  const eyeShimmerRatio = eyeTotal > 0 ? eyeShimmerCount / eyeTotal : 0;
+
+  // 3. Cheek / Blush analysis (left & right apples/upper cheeks)
+  const cheekBoxes = [
+    subBox(face, 0.13, 0.36, 0.43, 0.64),
+    subBox(face, 0.64, 0.87, 0.43, 0.64),
+  ];
+  let cr = 0;
+  let cg = 0;
+  let cb = 0;
+  let cWeight = 0;
+  for (const box of cheekBoxes) {
+    forEachPixelInBox(width, height, box, (x, y) => {
+      const rgb = pixelAt(data, width, x, y);
+      const lum = luminance(rgb);
+      if (lum > 52 && lum < 236 && rgb.r >= rgb.b - 12 && rgb.r >= rgb.g - 15) {
+        const rednessBoost = Math.max(0, rgb.r - rgb.g - skinRG);
+        const sat = saturation(rgb);
+        const dist = colorDistanceRgb(rgb, skinRgb);
+        const w = 0.25 + rednessBoost * 0.18 + dist * 0.04 + sat * 1.8;
+        cr += rgb.r * w;
+        cg += rgb.g * w;
+        cb += rgb.b * w;
+        cWeight += w;
+      }
+    });
+  }
+  const cheekPigment: RGB =
+    cWeight > 0
+      ? { r: clampByte(cr / cWeight), g: clampByte(cg / cWeight), b: clampByte(cb / cWeight) }
+      : skinRgb;
+  const cheekRedDelta = Math.max(0, cheekPigment.r - cheekPigment.g - skinRG);
+  const cheekColorDelta = colorDistanceRgb(cheekPigment, skinRgb);
+
+  // 4. Contour / Sculpt analysis (outer cheek hollows & jawline, excluding rosy blush)
+  const contourBoxes = [
+    subBox(face, 0.04, 0.21, 0.52, 0.78),
+    subBox(face, 0.79, 0.96, 0.52, 0.78),
+  ];
+  const contourSamples: RGB[] = [];
+  for (const box of contourBoxes) {
+    forEachPixelInBox(width, height, box, (x, y) => {
+      const rgb = pixelAt(data, width, x, y);
+      const lum = luminance(rgb);
+      const pixelRG = rgb.r - rgb.g;
+      const isRosyBlush = pixelRG > skinRG + 12 && rgb.b > rgb.g * 0.95;
+      if (lum > 38 && lum < skinLum - 12 && rgb.r >= rgb.b - 12 && !isRosyBlush) {
+        contourSamples.push(rgb);
+      }
+    });
+  }
+  const contourRgb = meanRgb(contourSamples, {
+    r: clampByte(skinRgb.r * 0.72),
+    g: clampByte(skinRgb.g * 0.68),
+    b: clampByte(skinRgb.b * 0.66),
+  });
+  const contourDepthDrop = skinLum - luminance(contourRgb);
+
+  // 5. Highlighter / Glow analysis (nose bridge & upper cheekbones)
+  const glowBoxes = [
+    subBox(face, 0.42, 0.58, 0.36, 0.58),
+    subBox(face, 0.22, 0.36, 0.39, 0.49),
+    subBox(face, 0.64, 0.78, 0.39, 0.49),
+  ];
+  let glowTotal = 0;
+  let glowSpecCount = 0;
+  const glowSamples: RGB[] = [];
+  for (const box of glowBoxes) {
+    forEachPixelInBox(width, height, box, (x, y) => {
+      const rgb = pixelAt(data, width, x, y);
+      const lum = luminance(rgb);
+      const sat = saturation(rgb);
+      glowTotal++;
+      if (lum > Math.min(238, skinLum + 32) && sat < 0.36) {
+        glowSpecCount++;
+        glowSamples.push(rgb);
+      }
+    });
+  }
+  const glowSpecRatio = glowTotal > 0 ? glowSpecCount / glowTotal : 0;
+  const glowRgb = meanRgb(glowSamples, mixRgb(skinRgb, { r: 245, g: 230, b: 214 }, 0.5));
+
+  // 6. Lip analysis (lower-center face, weighted away from skin)
+  const lipBox = subBox(face, 0.28, 0.72, 0.66, 0.91);
+  let lr = 0;
+  let lg = 0;
+  let lb = 0;
+  let lWeight = 0;
+  let lipTotal = 0;
+  let lipSpecCount = 0;
+
+  forEachPixelInBox(width, height, lipBox, (x, y) => {
+    const rgb = pixelAt(data, width, x, y);
+    const lum = luminance(rgb);
+    const sat = saturation(rgb);
+    lipTotal++;
+    const isGlossGlare = lum > Math.min(238, skinLum + 36) && sat < 0.42;
+    if (isGlossGlare) {
+      lipSpecCount++;
+    }
+    if (lum >= 26 && !isGlossGlare && !(lum > 240 && sat < 0.08)) {
+      const dist = colorDistanceRgb(rgb, skinRgb);
+      const rednessBoost = Math.max(0, rgb.r - rgb.g - skinRG);
+      const w = 0.15 + dist * 0.06 + rednessBoost * 0.22 + sat * 2.5;
+      lr += rgb.r * w;
+      lg += rgb.g * w;
+      lb += rgb.b * w;
+      lWeight += w;
+    }
+  });
+  const lipPigment: RGB =
+    lWeight > 0
+      ? { r: clampByte(lr / lWeight), g: clampByte(lg / lWeight), b: clampByte(lb / lWeight) }
+      : skinRgb;
+  const lipDelta = colorDistanceRgb(lipPigment, skinRgb);
+  const lipSpecRatio = lipTotal > 0 ? lipSpecCount / lipTotal : 0;
+
+  return buildLookFromMetrics(imageUri, {
+    skinRgb,
+    skinLum,
+    baseSpecRatio,
+    baseVariance,
+    eyePigment,
+    eyeDelta,
+    eyeDarkRatio,
+    eyeStrongBlackRatio,
+    eyeShimmerRatio,
+    cheekPigment,
+    cheekRedDelta,
+    cheekColorDelta,
+    contourRgb,
+    contourCount: contourSamples.length,
+    contourDepthDrop,
+    glowRgb,
+    glowSpecRatio,
+    lipPigment,
+    lipDelta,
+    lipSpecRatio,
+  });
 }
 
 export async function analyzeLookFromUri(uri: string): Promise<LookAnalysisResult> {
   const decoded = await decodeResizedImage(uri);
   if (!decoded) {
-    return {
-      ...buildSampleLookAnalysis(),
-      id: `look_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-      imageUri: uri,
-      isSample: false,
-    };
+    throw new Error('Could not decode selected makeup photo.');
   }
-
-  const eyeSample = sampleRegion(decoded.data, decoded.width, decoded.height, 0.25, 0.75, 0.22, 0.42, true);
-  const cheekSample = sampleRegion(decoded.data, decoded.width, decoded.height, 0.18, 0.82, 0.42, 0.62, true);
-  const lipSample = sampleRegion(decoded.data, decoded.width, decoded.height, 0.30, 0.70, 0.64, 0.84, true);
-  const centerSample = sampleRegion(decoded.data, decoded.width, decoded.height, 0.25, 0.75, 0.28, 0.72, false);
-
-  return buildLookFromMetrics(
-    uri,
-    eyeSample.vibrant,
-    cheekSample.vibrant,
-    lipSample.vibrant,
-    centerSample.avg,
-    Math.max(lipSample.specularRatio, centerSample.specularRatio),
-    centerSample.variance
-  );
+  return analyzeLookFromDecoded(decoded, uri);
 }
 
 export async function analyzeUndertoneFromUri(uri: string): Promise<UndertoneAnalysisResult> {

@@ -17,7 +17,7 @@ import { useRouge } from '../context/RougeContext';
 import { matchLookStepWithBag } from '../utils/bagMatcher';
 import {
   formatAlternativeLabel,
-  PRODUCT_ALTERNATIVES,
+  selectAlternativesForLook,
   type ProductAlternative,
 } from '../data/productAlternatives';
 import { GradientButton } from '../components/GradientButton';
@@ -57,14 +57,15 @@ export const LookResultScreen: React.FC<LookResultScreenProps> = ({
   const saved = isEntrySaved(result.id);
 
   const enrichedSteps = useMemo(() => {
-    return result.steps.map((step) => ({
+    const alternativePairs = selectAlternativesForLook(result);
+    return result.steps.map((step, idx) => ({
       step,
       match: preferences.autoBagMatch
         ? matchLookStepWithBag(step, bagItems)
         : null,
-      alternatives: PRODUCT_ALTERNATIVES[step.shadeKey],
+      alternatives: alternativePairs[idx],
     }));
-  }, [result.steps, bagItems, preferences.autoBagMatch]);
+  }, [result, bagItems, preferences.autoBagMatch]);
 
   const ownedCount = enrichedSteps.filter((s) => s.match !== null).length;
   const missingCount = enrichedSteps.length - ownedCount;
