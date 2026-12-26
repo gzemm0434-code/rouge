@@ -228,6 +228,13 @@ for (const asset of ['icon.png', 'adaptive-icon.png', 'splash-icon.png', 'favico
   }
 }
 
+// 9. Verify default language is English ('en')
+const i18nIndexPath = path.join(root, 'src', 'i18n', 'index.tsx');
+const i18nIndexSrc = fs.readFileSync(i18nIndexPath, 'utf8');
+if (!i18nIndexSrc.includes("useState<LanguageCode>('en')")) {
+  fail("src/i18n/index.tsx must initialize default language with useState<LanguageCode>('en')");
+}
+
 if (errors > 0) {
   console.error(`\nFAILED with ${errors} error(s).`);
   process.exit(1);

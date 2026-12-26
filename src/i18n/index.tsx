@@ -18,8 +18,8 @@ import { pt } from './locales/pt';
 const STORAGE_KEY = '@rouge_language_v1';
 
 export const SUPPORTED_LANGUAGES: LanguageMeta[] = [
-  { code: 'tr', nativeName: 'Türkçe', englishName: 'Turkish', regionLabel: 'Türkiye', flag: '🇹🇷', bcp47: 'tr-TR' },
   { code: 'en', nativeName: 'English', englishName: 'English', regionLabel: 'US / UK / CA / AU / NZ', flag: '🇺🇸', bcp47: 'en-US' },
+  { code: 'tr', nativeName: 'Türkçe', englishName: 'Turkish', regionLabel: 'Türkiye', flag: '🇹🇷', bcp47: 'tr-TR' },
   { code: 'de', nativeName: 'Deutsch', englishName: 'German', regionLabel: 'DE / AT / CH', flag: '🇩🇪', bcp47: 'de-DE' },
   { code: 'fr', nativeName: 'Français', englishName: 'French', regionLabel: 'FR / CA / CH / BE', flag: '🇫🇷', bcp47: 'fr-FR' },
   { code: 'es', nativeName: 'Español', englishName: 'Spanish', regionLabel: 'ES / US', flag: '🇪🇸', bcp47: 'es-ES' },
@@ -64,7 +64,7 @@ interface I18nContextValue {
 const I18nContext = createContext<I18nContextValue | null>(null);
 
 export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [language, setLanguageState] = useState<LanguageCode>('tr');
+  const [language, setLanguageState] = useState<LanguageCode>('en');
 
   useEffect(() => {
     let mounted = true;
@@ -93,8 +93,8 @@ export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const t = useCallback(
     (key: TranslationKey, params?: Record<string, string | number>) => {
-      const dict = DICTIONARIES[language] ?? tr;
-      const template = dict[key] ?? tr[key] ?? key;
+      const dict = DICTIONARIES[language] ?? en;
+      const template = dict[key] ?? en[key] ?? key;
       if (!params) return template;
       return Object.entries(params).reduce(
         (acc, [paramKey, val]) => acc.replace(new RegExp(`\\{${paramKey}\\}`, 'g'), String(val)),

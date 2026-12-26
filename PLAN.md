@@ -9,8 +9,8 @@
 - **EAS Yapılandırması:** `owner`: `gizemm04`, `extra.eas.projectId`: `28b4bf17-1d50-40c1-8eb0-aad265fae2fb`
 - **APK Üretim Profili (`eas.json`):** Proje kök dizininde (`package.json` ile aynı klasörde) yer alır; `development`, `preview` ve `production` profillerinin **tamamında** `"android": { "buildType": "apk" }` tanımlıdır.
 - **Teknoloji Yığını:** Expo SDK 54 (`~54.0.38`), React Native `0.81.5`, React `19.1.0`, TypeScript `~5.9.2`, `expo-font`, `@expo-google-fonts/playfair-display`, `@expo-google-fonts/inter`, `expo-linear-gradient`, `expo-image-picker`, `expo-image-manipulator`, `expo-haptics`, `expo-status-bar`, `expo-system-ui`, `@react-native-async-storage/async-storage`, `react-native-safe-area-context`, `react-native-svg`, `@expo/vector-icons`, `jpeg-js`.
-- **Dil Desteği:** Türkçe (`tr`, varsayılan) ve 12 yaygın küresel dil olmak üzere toplam **13 dil** desteklenir:
-  - Türkçe (`tr`), English (`en`), Deutsch (`de`), Français (`fr`), Español (`es`), Italiano (`it`), Nederlands (`nl`), Svenska (`sv`), Norsk (`nb`), Dansk (`da`), 日本語 (`ja`), 한국어 (`ko`), Português (`pt`).
+- **Dil Desteği:** İngilizce (`en`, varsayılan), Türkçe (`tr`) ve 11 yaygın küresel dil olmak üzere toplam **13 dil** desteklenir:
+  - English (`en`), Türkçe (`tr`), Deutsch (`de`), Français (`fr`), Español (`es`), Italiano (`it`), Nederlands (`nl`), Svenska (`sv`), Norsk (`nb`), Dansk (`da`), 日本語 (`ja`), 한국어 (`ko`), Português (`pt`).
   - Ayarlar ve dil seçici ekranlarında kullanıcı dostu yerel dil adları ve ülke/bölge etiketleri gösterilir; teknik sınıflandırma ifadeleri yer almaz.
   - Kaydedilen tüm analizler ham çevrilmiş metin yerine yapılandırılmış anahtarlarla saklandığı için dil değiştirildiğinde geçmiş reçete ve imza paletler de anında yeni dile çevrilir.
 
