@@ -1,0 +1,203 @@
+import type {
+  BagItem,
+  LookStep,
+  MakeupCategory,
+  MakeupFinish,
+  UndertoneType,
+} from '../types/rouge';
+import { hexToRgb } from './colorAnalysis';
+
+const CATEGORY_KEYWORDS: Array<{ category: MakeupCategory; words: string[]; defaultHex: string }> = [
+  {
+    category: 'base',
+    words: [
+      'fondöten', 'fondoten', 'foundation', 'fit me', 'concealer', 'kapatıcı', 'kapatici',
+      'bb', 'cc', 'primer', 'pudra', 'powder', 'serum tint', 'skin tint', 'teint',
+      'fondotinta', 'ファンデ', '파운데이션', '쿠션', 'base', 'cushion',
+    ],
+    defaultHex: '#DBB49B',
+  },
+  {
+    category: 'blush',
+    words: [
+      'allık', 'allik', 'blush', 'rouge', 'rubor', 'cheek', 'チーク', '블러셔', 'orgasm', 'rare beauty',
+    ],
+    defaultHex: '#C97B80',
+  },
+  {
+    category: 'lip',
+    words: [
+      'ruj', 'lipstick', 'lip', 'dudak', 'gloss', 'tint', 'liner lip', 'lippenstift',
+      'lèvres', 'labial', 'rossetto', 'batom', 'リップ', '립', '틴트', 'mac', 'velvet teddy',
+    ],
+    defaultHex: '#8E3348',
+  },
+  {
+    category: 'eye_liner_mascara',
+    words: [
+      'maskara', 'mascara', 'rimel', 'eyeliner', 'göz kalemi', 'goz kalemi', 'kajal',
+      'liner', 'lash', 'sky high', 'マスカラ', '마스카라', 'delineador', 'máscara',
+    ],
+    defaultHex: '#2C1E1B',
+  },
+  {
+    category: 'eyeshadow',
+    words: [
+      'far', 'eyeshadow', 'shadow', 'palet', 'palette', 'lidschatten', 'ombretto',
+      'sombra', 'oogschaduw', 'アイシャドウ', '섀도우', 'fard',
+    ],
+    defaultHex: '#7A5458',
+  },
+  {
+    category: 'highlighter_bronzer',
+    words: [
+      'highlighter', 'aydınlatıcı', 'aydinlatici', 'bronzer', 'kontür', 'kontur', 'contour',
+      'illuminante', 'iluminador', 'bronzing', 'ハイライト', '하이라이터', '브론저', 'hoola',
+    ],
+    defaultHex: '#D8B28E',
+  },
+];
+
+const COLOR_HINTS: Array<{ words: string[]; hex: string }> = [
+  { words: ['şeftali', 'seftali', 'peach', 'pfirsich', 'pêche', 'durazno', 'pesca', 'perzik', 'persiko', 'ピーチ', '피치'], hex: '#DE9078' },
+  { words: ['kahverengi', 'kahve', 'brown', 'espresso', 'braun', 'brun', 'marrón', 'marrone', 'bruin', 'ブラウン', '브라운', 'chocolate', 'cocoa'], hex: '#4B3027' },
+  { words: ['siyah', 'black', 'noir', 'schwarz', 'negro', 'nero', 'zwart', 'ブラック', '블랙', 'obsidian'], hex: '#231A1D' },
+  { words: ['bordo', 'burgundy', 'berry', 'böğürtlen', 'erik', 'plum', 'wine', 'şarap', 'fig', 'incir', 'バーガンディ', '버건디'], hex: '#7A273E' },
+  { words: ['pembe', 'rose', 'gül', 'gul', 'pink', 'mauve', 'leylak', 'rosa', 'ピンク', '핑크', '로즈'], hex: '#C67B8C' },
+  { words: ['kırmızı', 'kirmizi', 'red', 'kiraz', 'cherry', 'rot', 'rosso', 'vermelho', 'レッド', '레드'], hex: '#A92E3B' },
+  { words: ['nude', 'bej', 'beige', 'tarçın', 'cinnamon', 'bal', 'honey', 'ヌード', '누드'], hex: '#B98170' },
+  { words: ['mercan', 'coral', 'turuncu', 'terracotta', 'corail', 'コーラル', '코랄'], hex: '#C96656' },
+  { words: ['şampanya', 'gold', 'altın', 'champagne', 'bronze', 'bronz', 'ゴールド', '골드'], hex: '#D6AE88' },
+];
+
+const FINISH_HINTS: Array<{ words: string[]; finish: MakeupFinish }> = [
+  { words: ['mat', 'matte', 'opaco', 'マット', '매트'], finish: 'matte' },
+  { words: ['gloss', 'parlak', 'vinyl', 'shiny', 'グロス', '글로스', '틴트'], finish: 'glossy' },
+  { words: ['kadife', 'velvet', 'samt', 'velours', 'ベルベット', '벨벳'], finish: 'velvet' },
+  { words: ['ıslak', 'dewy', 'glow', 'ışıltı', 'ツヤ', '글로우'], finish: 'dewy' },
+  { words: ['sedef', 'shimmer', 'metal', 'sparkle', 'シマー', '쉬머'], finish: 'shimmer' },
+  { words: ['saten', 'satin', 'satijn', 'サテン', '새틴'], finish: 'satin' },
+];
+
+export function inferCategoryFromName(name: string): { category: MakeupCategory; defaultHex: string } {
+  const lower = name.toLocaleLowerCase();
+  for (const entry of CATEGORY_KEYWORDS) {
+    if (entry.words.some((w) => lower.includes(w))) {
+      return { category: entry.category, defaultHex: entry.defaultHex };
+    }
+  }
+  return { category: 'other', defaultHex: '#B67B82' };
+}
+
+export function inferColorHexFromName(name: string, fallbackHex: string): string {
+  const lower = name.toLocaleLowerCase();
+  for (const hint of COLOR_HINTS) {
+    if (hint.words.some((w) => lower.includes(w))) {
+      return hint.hex;
+    }
+  }
+  return fallbackHex;
+}
+
+export function inferFinishFromName(name: string, category: MakeupCategory): MakeupFinish {
+  const lower = name.toLocaleLowerCase();
+  for (const hint of FINISH_HINTS) {
+    if (hint.words.some((w) => lower.includes(w))) {
+      return hint.finish;
+    }
+  }
+  if (category === 'eye_liner_mascara') return 'matte';
+  if (category === 'highlighter_bronzer') return 'shimmer';
+  if (category === 'base') return 'satin';
+  return 'satin';
+}
+
+export function parseCommaSeparatedProducts(raw: string): BagItem[] {
+  const tokens = raw
+    .split(/[,;\n]+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 2);
+
+  const seen = new Set<string>();
+  const now = Date.now();
+  const items: BagItem[] = [];
+
+  for (let i = 0; i < tokens.length; i++) {
+    const name = tokens[i];
+    const key = name.toLocaleLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+
+    const { category, defaultHex } = inferCategoryFromName(name);
+    const colorHex = inferColorHexFromName(name, defaultHex);
+    const finish = inferFinishFromName(name, category);
+
+    items.push({
+      id: `bag_${now}_${i}_${Math.random().toString(36).slice(2, 6)}`,
+      name,
+      category,
+      finish,
+      colorHex,
+      createdAt: new Date(now + i).toISOString(),
+    });
+  }
+
+  return items;
+}
+
+function colorDistance(hexA: string, hexB: string): number {
+  const a = hexToRgb(hexA);
+  const b = hexToRgb(hexB);
+  const dr = a.r - b.r;
+  const dg = a.g - b.g;
+  const db = a.b - b.b;
+  return Math.sqrt(dr * dr + dg * dg + db * db);
+}
+
+export function matchLookStepWithBag(step: LookStep, bagItems: BagItem[]): BagItem | null {
+  const sameCategory = bagItems.filter((item) => item.category === step.category);
+  if (sameCategory.length === 0) return null;
+
+  // For base & liner/mascara, any item in the category counts as a functional match.
+  if (step.category === 'base' || step.category === 'eye_liner_mascara') {
+    return sameCategory[0];
+  }
+
+  let best: BagItem | null = null;
+  let bestDist = Infinity;
+  for (const item of sameCategory) {
+    const dist = colorDistance(step.colorHex, item.colorHex);
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = item;
+    }
+  }
+
+  // Reasonable perceptual threshold so wildly different shades still suggest shopping.
+  return best && bestDist <= 145 ? best : sameCategory[0];
+}
+
+export function computeBagHarmony(undertone: UndertoneType, bagItems: BagItem[]): { matched: number; total: number } {
+  const total = bagItems.length;
+  if (total === 0) return { matched: 0, total: 0 };
+
+  let matched = 0;
+  for (const item of bagItems) {
+    if (item.category === 'base' || item.category === 'eye_liner_mascara' || item.category === 'other') {
+      matched++;
+      continue;
+    }
+    const { r, g, b } = hexToRgb(item.colorHex);
+    const rb = r - b;
+    if (undertone === 'neutral') {
+      matched++;
+    } else if (undertone === 'warm' && rb >= 22) {
+      matched++;
+    } else if (undertone === 'cool' && rb <= 56) {
+      matched++;
+    } else if (undertone === 'olive' && Math.abs(g - r * 0.55) < 62) {
+      matched++;
+    }
+  }
+  return { matched, total };
+}

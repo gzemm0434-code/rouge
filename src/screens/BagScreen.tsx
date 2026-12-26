@@ -1,0 +1,663 @@
+import React, { useMemo, useState } from 'react';
+import {
+  ActivityIndicator,
+  Image,
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import type { BagItem, MakeupCategory, MakeupFinish } from '../types/rouge';
+import { COLORS } from '../theme/colors';
+import { FONTS } from '../theme/typography';
+import { useI18n } from '../i18n';
+import { useRouge } from '../context/RougeContext';
+import { parseCommaSeparatedProducts } from '../utils/bagMatcher';
+import { analyzeProductPhotoFromUri } from '../utils/colorAnalysis';
+import { BrandHeader } from '../components/BrandHeader';
+import { GradientButton } from '../components/GradientButton';
+import { LabelScanModal } from '../components/LabelScanModal';
+import { ConfirmSheetModal } from '../components/ConfirmSheetModal';
+
+const FILTER_CATEGORIES: Array<'all' | MakeupCategory> = [
+  'all',
+  'base',
+  'blush',
+  'eyeshadow',
+  'eye_liner_mascara',
+  'lip',
+  'highlighter_bronzer',
+  'other',
+];
+
+interface BagScreenProps {
+  onOpenSettings: () => void;
+  onShowToast: (msg: string) => void;
+}
+
+export const BagScreen: React.FC<BagScreenProps> = ({
+  onOpenSettings,
+  onShowToast,
+}) => {
+  const { t } = useI18n();
+  const { bagItems, addBagItems, updateBagItem, removeBagItem, triggerHaptic } = useRouge();
+  const insets = useSafeAreaInsets();
+  const [inputText, setInputText] = useState('');
+  const [activeFilter, setActiveFilter] = useState<'all' | MakeupCategory>('all');
+  const [scanning, setScanning] = useState(false);
+
+  const [scanModal, setScanModal] = useState<{
+    visible: boolean;
+    mode: 'scan' | 'edit';
+    existingId?: string;
+    initialName: string;
+    initialCategory: MakeupCategory;
+    initialFinish: MakeupFinish;
+    initialColorHex: string;
+    photoUri?: string;
+  }>({
+    visible: false,
+    mode: 'scan',
+    initialName: '',
+    initialCategory: 'lip',
+    initialFinish: 'satin',
+    initialColorHex: '#A85568',
+  });
+
+  const [deleteTarget, setDeleteTarget] = useState<BagItem | null>(null);
+  const [cameraModalVisible, setCameraModalVisible] = useState(false);
+
+  const filteredItems = useMemo(() => {
+    if (activeFilter === 'all') return bagItems;
+    return bagItems.filter((item) => item.category === activeFilter);
+  }, [bagItems, activeFilter]);
+
+  const handleAddTyped = () => {
+    const trimmed = inputText.trim();
+    if (!trimmed) {
+      triggerHaptic('warning');
+      onShowToast(t('bag_input_empty_toast'));
+      return;
+    }
+    const parsed = parseCommaSeparatedProducts(trimmed);
+    if (parsed.length === 0) {
+      triggerHaptic('warning');
+      onShowToast(t('bag_input_empty_toast'));
+      return;
+    }
+    const added = addBagItems(parsed);
+    Keyboard.dismiss();
+    if (added === 0) {
+      triggerHaptic('warning');
+      onShowToast(t('bag_duplicate_toast'));
+      return;
+    }
+    triggerHaptic('success');
+    setInputText('');
+    if (added === 1) {
+      onShowToast(t('bag_added_one_toast', { name: parsed[0].name }));
+    } else {
+      onShowToast(t('bag_added_toast', { count: added }));
+    }
+  };
+
+  const openPhotoForScan = async (uri: string) => {
+    setScanning(true);
+    try {
+      const detected = await analyzeProductPhotoFromUri(uri);
+      setScanModal({
+        visible: true,
+        mode: 'scan',
+        initialName: '',
+        initialCategory: detected.category,
+        initialFinish: detected.finish,
+        initialColorHex: detected.colorHex,
+        photoUri: uri,
+      });
+    } finally {
+      setScanning(false);
+    }
+  };
+
+  const handleScanCamera = async () => {
+    triggerHaptic('light');
+    try {
+      const perm = await ImagePicker.requestCameraPermissionsAsync();
+      if (!perm.granted) {
+        setCameraModalVisible(true);
+        return;
+      }
+      const res = await ImagePicker.launchCameraAsync({
+        mediaTypes: ['images'],
+        quality: 0.85,
+      });
+      if (!res.canceled && res.assets[0]?.uri) {
+        await openPhotoForScan(res.assets[0].uri);
+      }
+    } catch {
+      setCameraModalVisible(true);
+    }
+  };
+
+  const handleScanGallery = async () => {
+    setCameraModalVisible(false);
+    try {
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) {
+        setScanModal({
+          visible: true,
+          mode: 'scan',
+          initialName: '',
+          initialCategory: 'blush',
+          initialFinish: 'satin',
+          initialColorHex: '#D08180',
+        });
+        return;
+      }
+      const res = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        quality: 0.85,
+      });
+      if (!res.canceled && res.assets[0]?.uri) {
+        await openPhotoForScan(res.assets[0].uri);
+      }
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleSaveModal = (item: BagItem) => {
+    if (scanModal.mode === 'edit') {
+      updateBagItem(item);
+      triggerHaptic('success');
+      onShowToast(t('bag_updated_toast'));
+    } else {
+      const added = addBagItems([item]);
+      if (added === 0) {
+        triggerHaptic('warning');
+        onShowToast(t('bag_duplicate_toast'));
+      } else {
+        triggerHaptic('success');
+        onShowToast(t('bag_added_one_toast', { name: item.name }));
+      }
+    }
+  };
+
+  return (
+    <KeyboardAvoidingView
+      style={[styles.root, { paddingTop: insets.top }]}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
+      <BrandHeader onPressSettings={onOpenSettings} />
+
+      <ScrollView
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: Math.max(insets.bottom, 12) + 92 },
+        ]}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        <Text style={styles.title}>{t('bag_title')}</Text>
+        <Text style={styles.subtitle}>{t('bag_subtitle')}</Text>
+
+        {/* Input Card matching Screenshot 3 */}
+        <View style={styles.inputCard}>
+          <GradientButton
+            label={scanning ? t('bag_scan_loading') : t('bag_scan_btn')}
+            onPress={handleScanCamera}
+            loading={scanning}
+            leftIcon={
+              !scanning ? (
+                <Ionicons name="camera-outline" size={20} color={COLORS.ctaText} />
+              ) : undefined
+            }
+          />
+
+          <View style={styles.orRow}>
+            <View style={styles.orLine} />
+            <Text style={styles.orText}>{t('bag_or_type')}</Text>
+            <View style={styles.orLine} />
+          </View>
+
+          <TextInput
+            value={inputText}
+            onChangeText={setInputText}
+            placeholder={t('bag_input_placeholder')}
+            placeholderTextColor={COLORS.textMuted}
+            style={styles.textInput}
+            returnKeyType="done"
+            onSubmitEditing={handleAddTyped}
+          />
+
+          <Pressable
+            onPress={handleAddTyped}
+            style={({ pressed }) => [styles.addBtn, pressed && styles.pressed]}
+            accessibilityRole="button"
+          >
+            <Text style={styles.addBtnText}>{t('bag_add_btn')}</Text>
+          </Pressable>
+        </View>
+
+        {/* Saved Products Header */}
+        <Text style={styles.sectionHeader}>
+          {t('bag_saved_header', { count: bagItems.length })}
+        </Text>
+
+        {/* Category Filter Pills when bag is populated */}
+        {bagItems.length > 0 ? (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.filterRow}
+          >
+            {FILTER_CATEGORIES.map((cat) => {
+              const active = cat === activeFilter;
+              return (
+                <Pressable
+                  key={cat}
+                  onPress={() => {
+                    triggerHaptic('light');
+                    setActiveFilter(cat);
+                  }}
+                  style={[styles.filterPill, active && styles.filterPillActive]}
+                >
+                  <Text
+                    style={[
+                      styles.filterPillText,
+                      active && styles.filterPillTextActive,
+                    ]}
+                  >
+                    {cat === 'all' ? t('common_all') : t(`cat_${cat}`)}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        ) : null}
+
+        {bagItems.length === 0 ? (
+          <View style={styles.emptyCard}>
+            <View style={styles.emptyIconWrap}>
+              <Ionicons name="bag-outline" size={28} color={COLORS.textSecondary} />
+            </View>
+            <Text style={styles.emptyTitle}>{t('bag_empty_title')}</Text>
+            <Text style={styles.emptySub}>{t('bag_empty_sub')}</Text>
+          </View>
+        ) : filteredItems.length === 0 ? (
+          <View style={styles.emptyCard}>
+            <Text style={styles.emptySub}>{t('common_no_results')}</Text>
+          </View>
+        ) : (
+          <View style={styles.listWrap}>
+            {filteredItems.map((item) => (
+              <View key={item.id} style={styles.itemCard}>
+                {item.photoUri ? (
+                  <Image source={{ uri: item.photoUri }} style={styles.itemThumb} />
+                ) : (
+                  <View
+                    style={[styles.itemSwatch, { backgroundColor: item.colorHex }]}
+                  />
+                )}
+                <View style={styles.itemBody}>
+                  <Text style={styles.itemName} numberOfLines={2}>
+                    {item.name}
+                  </Text>
+                  <View style={styles.badgeRow}>
+                    <View style={styles.badge}>
+                      <Text style={styles.badgeText}>{t(`cat_${item.category}`)}</Text>
+                    </View>
+                    <View style={styles.badgeSubtle}>
+                      <Text style={styles.badgeTextSubtle}>
+                        {t(`finish_${item.finish}`)}
+                      </Text>
+                    </View>
+                    {item.photoUri ? (
+                      <View style={styles.badgeSubtle}>
+                        <Text style={styles.badgeTextSubtle}>
+                          {t('bag_photo_badge')}
+                        </Text>
+                      </View>
+                    ) : null}
+                  </View>
+                </View>
+
+                <View style={styles.itemActions}>
+                  <Pressable
+                    onPress={() => {
+                      triggerHaptic('light');
+                      setScanModal({
+                        visible: true,
+                        mode: 'edit',
+                        existingId: item.id,
+                        initialName: item.name,
+                        initialCategory: item.category,
+                        initialFinish: item.finish,
+                        initialColorHex: item.colorHex,
+                        photoUri: item.photoUri,
+                      });
+                    }}
+                    style={styles.iconAction}
+                    hitSlop={6}
+                    accessibilityLabel={t('a11y_edit')}
+                  >
+                    <Ionicons
+                      name="create-outline"
+                      size={18}
+                      color={COLORS.brandText}
+                    />
+                  </Pressable>
+                  <Pressable
+                    onPress={() => {
+                      triggerHaptic('warning');
+                      setDeleteTarget(item);
+                    }}
+                    style={styles.iconAction}
+                    hitSlop={6}
+                    accessibilityLabel={t('a11y_delete')}
+                  >
+                    <Ionicons
+                      name="trash-outline"
+                      size={18}
+                      color={COLORS.dangerText}
+                    />
+                  </Pressable>
+                </View>
+              </View>
+            ))}
+          </View>
+        )}
+
+        {scanning ? (
+          <View style={styles.scanningHint}>
+            <ActivityIndicator size="small" color={COLORS.ctaMid} />
+            <Text style={styles.scanningHintText}>{t('bag_scan_loading')}</Text>
+          </View>
+        ) : null}
+      </ScrollView>
+
+      <LabelScanModal
+        visible={scanModal.visible}
+        mode={scanModal.mode}
+        existingId={scanModal.existingId}
+        initialName={scanModal.initialName}
+        initialCategory={scanModal.initialCategory}
+        initialFinish={scanModal.initialFinish}
+        initialColorHex={scanModal.initialColorHex}
+        photoUri={scanModal.photoUri}
+        onSave={handleSaveModal}
+        onClose={() => setScanModal((prev) => ({ ...prev, visible: false }))}
+      />
+
+      <ConfirmSheetModal
+        visible={deleteTarget !== null}
+        title={t('bag_delete_title')}
+        body={t('bag_delete_body', { name: deleteTarget?.name ?? '' })}
+        confirmLabel={t('common_delete')}
+        cancelLabel={t('common_cancel')}
+        destructive
+        onConfirm={() => {
+          if (deleteTarget) {
+            removeBagItem(deleteTarget.id);
+            triggerHaptic('warning');
+            onShowToast(t('bag_deleted_toast'));
+          }
+          setDeleteTarget(null);
+        }}
+        onCancel={() => setDeleteTarget(null)}
+      />
+
+      <ConfirmSheetModal
+        visible={cameraModalVisible}
+        title={t('perm_camera_title')}
+        body={t('perm_camera_body')}
+        confirmLabel={t('common_try_gallery')}
+        secondaryActionLabel={t('common_add_short')}
+        cancelLabel={t('common_cancel')}
+        onConfirm={handleScanGallery}
+        onSecondaryAction={() => {
+          setCameraModalVisible(false);
+          setScanModal({
+            visible: true,
+            mode: 'scan',
+            initialName: '',
+            initialCategory: 'lip',
+            initialFinish: 'velvet',
+            initialColorHex: '#8E2D45',
+          });
+        }}
+        onCancel={() => setCameraModalVisible(false)}
+      />
+    </KeyboardAvoidingView>
+  );
+};
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+  },
+  scrollContent: {
+    paddingHorizontal: 20,
+    paddingTop: 12,
+  },
+  title: {
+    fontFamily: FONTS.serifSemiBold,
+    fontSize: 32,
+    color: COLORS.textPrimary,
+    marginBottom: 8,
+  },
+  subtitle: {
+    fontFamily: FONTS.sansRegular,
+    fontSize: 13.5,
+    lineHeight: 20,
+    color: COLORS.textSecondary,
+    marginBottom: 22,
+  },
+  inputCard: {
+    backgroundColor: COLORS.cardBg,
+    borderRadius: 26,
+    borderWidth: 1,
+    borderColor: COLORS.cardBorder,
+    padding: 20,
+    marginBottom: 26,
+  },
+  orRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginVertical: 18,
+  },
+  orLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: COLORS.divider,
+  },
+  orText: {
+    fontFamily: FONTS.sansRegular,
+    fontSize: 12.5,
+    color: COLORS.textSecondary,
+  },
+  textInput: {
+    height: 52,
+    borderRadius: 16,
+    backgroundColor: COLORS.inputBg,
+    borderWidth: 1,
+    borderColor: COLORS.inputBorder,
+    paddingHorizontal: 16,
+    fontFamily: FONTS.sansRegular,
+    fontSize: 14,
+    color: COLORS.textPrimary,
+    marginBottom: 14,
+  },
+  addBtn: {
+    height: 52,
+    borderRadius: 999,
+    backgroundColor: COLORS.secondaryBg,
+    borderWidth: 1,
+    borderColor: COLORS.secondaryBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  addBtnText: {
+    fontFamily: FONTS.sansSemiBold,
+    fontSize: 15,
+    color: COLORS.textPrimary,
+  },
+  sectionHeader: {
+    fontFamily: FONTS.sansSemiBold,
+    fontSize: 11.5,
+    letterSpacing: 1.4,
+    color: COLORS.textSecondary,
+    marginBottom: 14,
+  },
+  filterRow: {
+    gap: 8,
+    paddingBottom: 14,
+  },
+  filterPill: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 999,
+    backgroundColor: COLORS.cardBg,
+    borderWidth: 1,
+    borderColor: COLORS.cardBorder,
+  },
+  filterPillActive: {
+    backgroundColor: COLORS.segmentActiveBg,
+    borderColor: COLORS.segmentActiveBg,
+  },
+  filterPillText: {
+    fontFamily: FONTS.sansMedium,
+    fontSize: 12.5,
+    color: COLORS.textSecondary,
+  },
+  filterPillTextActive: {
+    fontFamily: FONTS.sansSemiBold,
+    color: COLORS.segmentActiveText,
+  },
+  emptyCard: {
+    backgroundColor: COLORS.cardBg,
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: COLORS.cardBorder,
+    paddingVertical: 40,
+    paddingHorizontal: 26,
+    alignItems: 'center',
+  },
+  emptyIconWrap: {
+    marginBottom: 14,
+  },
+  emptyTitle: {
+    fontFamily: FONTS.serifSemiBold,
+    fontSize: 22,
+    color: COLORS.textPrimary,
+    marginBottom: 8,
+    textAlign: 'center',
+  },
+  emptySub: {
+    fontFamily: FONTS.sansRegular,
+    fontSize: 13.5,
+    lineHeight: 20,
+    color: COLORS.textSecondary,
+    textAlign: 'center',
+  },
+  listWrap: {
+    gap: 10,
+  },
+  itemCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.cardBg,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: COLORS.cardBorder,
+    padding: 14,
+    gap: 12,
+  },
+  itemThumb: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: COLORS.archBorder,
+  },
+  itemSwatch: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.22)',
+  },
+  itemBody: {
+    flex: 1,
+  },
+  itemName: {
+    fontFamily: FONTS.sansSemiBold,
+    fontSize: 14.5,
+    color: COLORS.textPrimary,
+    marginBottom: 6,
+  },
+  badgeRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  badge: {
+    backgroundColor: 'rgba(240, 215, 201, 0.12)',
+    borderRadius: 999,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+  },
+  badgeText: {
+    fontFamily: FONTS.sansMedium,
+    fontSize: 11,
+    color: COLORS.brandText,
+  },
+  badgeSubtle: {
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    borderRadius: 999,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+  },
+  badgeTextSubtle: {
+    fontFamily: FONTS.sansRegular,
+    fontSize: 11,
+    color: COLORS.textSecondary,
+  },
+  itemActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  iconAction: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: COLORS.iconCircleBg,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  scanningHint: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+    marginTop: 14,
+  },
+  scanningHintText: {
+    fontFamily: FONTS.sansMedium,
+    fontSize: 13,
+    color: COLORS.textSecondary,
+  },
+  pressed: {
+    opacity: 0.78,
+  },
+});

@@ -1,0 +1,60 @@
+{
+  "expo": {
+    "name": "ROUGE",
+    "slug": "rouge",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#18060B",
+    "newArchEnabled": true,
+    "owner": "gizemm04",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#1F0810"
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.rouge.app",
+      "config": {
+        "usesNonExemptEncryption": false
+      },
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "CFBundleDisplayName": "ROUGE",
+        "CFBundleAllowMixedLocalizations": true,
+        "NSCameraUsageDescription": "ROUGE uses your camera to analyze makeup looks, check your skin undertone in daylight, and scan product labels for your makeup bag.",
+        "NSPhotoLibraryUsageDescription": "ROUGE accesses your photo library so you can select makeup look references and daylight selfies for color analysis."
+      }
+    },
+    "android": {
+      "package": "com.rouge.app",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#2B0C16"
+      },
+      "edgeToEdgeEnabled": true,
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "28b4bf17-1d50-40c1-8eb0-aad265fae2fb"
+      }
+    },
+    "plugins": [
+      "expo-font",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "ROUGE accesses your photos to analyze makeup looks and skin undertones.",
+          "cameraPermission": "ROUGE uses your camera to capture looks, selfies, and makeup product labels."
+        }
+      ]
+    ]
+  }
+}
