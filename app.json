@@ -12,7 +12,7 @@
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#1F0810"
+      "backgroundColor": "#1F080E"
     },
     "ios": {
       "supportsTablet": false,
@@ -41,7 +41,7 @@
       "versionCode": 1,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#2B0C16"
+        "backgroundColor": "#1F080E"
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false

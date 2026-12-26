@@ -119,8 +119,10 @@ export const SavedScreen: React.FC<SavedScreenProps> = ({
                 ? entry.paletteHexes
                 : [
                     entry.skinSwatchHex,
-                    ...entry.lipPalette.slice(0, 2).map((s) => s.colorHex),
-                    ...entry.blushPalette.slice(0, 2).map((s) => s.colorHex),
+                    ...entry.lipPalette.slice(0, 1).map((s) => s.colorHex),
+                    ...entry.blushPalette.slice(0, 1).map((s) => s.colorHex),
+                    ...(entry.contourPalette?.slice(0, 1).map((s) => s.colorHex) ?? []),
+                    ...entry.eyeshadowPalette.slice(0, 1).map((s) => s.colorHex),
                   ];
 
               const title = isLook

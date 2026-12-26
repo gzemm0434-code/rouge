@@ -76,6 +76,7 @@ export interface TranslationDictionary {
   bag_title: string;
   bag_subtitle: string;
   bag_scan_btn: string;
+  bag_gallery_btn: string;
   bag_or_type: string;
   bag_input_placeholder: string;
   bag_add_btn: string;
@@ -157,6 +158,7 @@ export interface TranslationDictionary {
   palette_lips: string;
   palette_blush: string;
   palette_eyeshadow: string;
+  palette_contour: string;
   palette_tap_hint: string;
   palette_save_btn: string;
   palette_unsave_btn: string;
@@ -290,6 +292,10 @@ export interface TranslationDictionary {
   shade_glow_champagne: string;
   shade_glow_pearl: string;
   shade_glow_gold: string;
+  shade_contour_cool_ash: string;
+  shade_contour_soft_taupe: string;
+  shade_contour_warm_sculpt: string;
+  shade_contour_deep_sculpt: string;
 
   // Application Tips
   tip_base_dewy: string;
@@ -305,6 +311,7 @@ export interface TranslationDictionary {
   tip_swatch_lip: string;
   tip_swatch_blush: string;
   tip_swatch_eye: string;
+  tip_swatch_contour: string;
 }
 
 export type TranslationKey = keyof TranslationDictionary;

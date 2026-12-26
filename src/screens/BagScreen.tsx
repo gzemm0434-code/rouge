@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
   Image,
   Keyboard,
   KeyboardAvoidingView,
@@ -13,6 +14,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import * as ImagePicker from 'expo-image-picker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { BagItem, MakeupCategory, MakeupFinish } from '../types/rouge';
@@ -23,7 +25,6 @@ import { useRouge } from '../context/RougeContext';
 import { parseCommaSeparatedProducts } from '../utils/bagMatcher';
 import { analyzeProductPhotoFromUri } from '../utils/colorAnalysis';
 import { BrandHeader } from '../components/BrandHeader';
-import { GradientButton } from '../components/GradientButton';
 import { LabelScanModal } from '../components/LabelScanModal';
 import { ConfirmSheetModal } from '../components/ConfirmSheetModal';
 
@@ -76,6 +77,10 @@ export const BagScreen: React.FC<BagScreenProps> = ({
 
   const [deleteTarget, setDeleteTarget] = useState<BagItem | null>(null);
   const [cameraModalState, setCameraModalState] = useState<{
+    visible: boolean;
+    canOpenSettings: boolean;
+  }>({ visible: false, canOpenSettings: false });
+  const [galleryModalState, setGalleryModalState] = useState<{
     visible: boolean;
     canOpenSettings: boolean;
   }>({ visible: false, canOpenSettings: false });
@@ -164,18 +169,12 @@ export const BagScreen: React.FC<BagScreenProps> = ({
   };
 
   const handleScanGallery = async () => {
+    triggerHaptic('light');
     setCameraModalState({ visible: false, canOpenSettings: false });
     try {
       const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!perm.granted) {
-        setScanModal({
-          visible: true,
-          mode: 'scan',
-          initialName: '',
-          initialCategory: 'blush',
-          initialFinish: 'satin',
-          initialColorHex: '#D08180',
-        });
+        setGalleryModalState({ visible: true, canOpenSettings: perm.canAskAgain === false });
         return;
       }
       const res = await ImagePicker.launchImageLibraryAsync({
@@ -186,7 +185,7 @@ export const BagScreen: React.FC<BagScreenProps> = ({
         await openPhotoForScan(res.assets[0].uri);
       }
     } catch {
-      // ignore
+      setGalleryModalState({ visible: true, canOpenSettings: false });
     }
   };
 
@@ -225,18 +224,53 @@ export const BagScreen: React.FC<BagScreenProps> = ({
         <Text style={styles.title}>{t('bag_title')}</Text>
         <Text style={styles.subtitle}>{t('bag_subtitle')}</Text>
 
-        {/* Input Card matching Screenshot 3 */}
+        {/* Input Card */}
         <View style={styles.inputCard}>
-          <GradientButton
-            label={scanning ? t('bag_scan_loading') : t('bag_scan_btn')}
-            onPress={handleScanCamera}
-            loading={scanning}
-            leftIcon={
-              !scanning ? (
-                <Ionicons name="camera-outline" size={20} color={COLORS.ctaText} />
-              ) : undefined
-            }
-          />
+          <View style={styles.scanRow}>
+            <Pressable
+              onPress={handleScanCamera}
+              disabled={scanning}
+              accessibilityRole="button"
+              style={({ pressed }) => [
+                styles.scanTileWrap,
+                pressed && !scanning && styles.pressed,
+                scanning && styles.disabledTile,
+              ]}
+            >
+              <LinearGradient
+                colors={[COLORS.ctaStart, COLORS.ctaMid, COLORS.ctaEnd]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={styles.scanTilePrimary}
+              >
+                {scanning ? (
+                  <ActivityIndicator size="small" color={COLORS.ctaText} />
+                ) : (
+                  <Ionicons name="camera-outline" size={22} color={COLORS.ctaText} />
+                )}
+                <Text style={styles.scanTilePrimaryText}>
+                  {scanning ? t('bag_scan_loading') : t('bag_scan_btn')}
+                </Text>
+              </LinearGradient>
+            </Pressable>
+
+            <Pressable
+              onPress={handleScanGallery}
+              disabled={scanning}
+              accessibilityRole="button"
+              style={({ pressed }) => [
+                styles.scanTileWrap,
+                styles.scanTileSecondary,
+                pressed && !scanning && styles.pressed,
+                scanning && styles.disabledTile,
+              ]}
+            >
+              <Ionicons name="images-outline" size={22} color={COLORS.textPrimary} />
+              <Text style={styles.scanTileSecondaryText}>
+                {t('bag_gallery_btn')}
+              </Text>
+            </Pressable>
+          </View>
 
           <View style={styles.orRow}>
             <View style={styles.orLine} />
@@ -466,6 +500,35 @@ export const BagScreen: React.FC<BagScreenProps> = ({
         }}
         onCancel={() => setCameraModalState({ visible: false, canOpenSettings: false })}
       />
+
+      <ConfirmSheetModal
+        visible={galleryModalState.visible}
+        title={t('perm_gallery_title')}
+        body={t('perm_gallery_body')}
+        confirmLabel={
+          galleryModalState.canOpenSettings
+            ? t('common_open_settings')
+            : t('common_add_short')
+        }
+        cancelLabel={t('common_cancel')}
+        onConfirm={() => {
+          const openSettings = galleryModalState.canOpenSettings;
+          setGalleryModalState({ visible: false, canOpenSettings: false });
+          if (openSettings) {
+            Linking.openSettings().catch(() => undefined);
+          } else {
+            setScanModal({
+              visible: true,
+              mode: 'scan',
+              initialName: '',
+              initialCategory: 'blush',
+              initialFinish: 'satin',
+              initialColorHex: '#D08180',
+            });
+          }
+        }}
+        onCancel={() => setGalleryModalState({ visible: false, canOpenSettings: false })}
+      />
     </KeyboardAvoidingView>
   );
 };
@@ -498,6 +561,53 @@ const styles = StyleSheet.create({
     borderColor: COLORS.cardBorder,
     padding: 20,
     marginBottom: 26,
+  },
+  scanRow: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    gap: 10,
+  },
+  scanTileWrap: {
+    flex: 1,
+    borderRadius: 20,
+    overflow: 'hidden',
+  },
+  scanTilePrimary: {
+    flex: 1,
+    minHeight: 82,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 14,
+    paddingHorizontal: 10,
+    gap: 6,
+  },
+  scanTilePrimaryText: {
+    fontFamily: FONTS.sansSemiBold,
+    fontSize: 13,
+    lineHeight: 17,
+    color: COLORS.ctaText,
+    textAlign: 'center',
+  },
+  scanTileSecondary: {
+    minHeight: 82,
+    backgroundColor: COLORS.secondaryBg,
+    borderWidth: 1,
+    borderColor: COLORS.secondaryBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 14,
+    paddingHorizontal: 10,
+    gap: 6,
+  },
+  scanTileSecondaryText: {
+    fontFamily: FONTS.sansSemiBold,
+    fontSize: 13,
+    lineHeight: 17,
+    color: COLORS.textPrimary,
+    textAlign: 'center',
+  },
+  disabledTile: {
+    opacity: 0.72,
   },
   orRow: {
     flexDirection: 'row',

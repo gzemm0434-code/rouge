@@ -2,9 +2,9 @@
 
 ## 1. Proje Özeti
 
-**ROUGE**, Expo (React Native + TypeScript) ile geliştirilmiş, **Android ve iOS** uyumlu, koyu bordo lüks estetiğe sahip bir makyaj görünümü analiz, cilt alt tonu / imza palet keşfi, makyaj çantası envanter eşleştirme ("sadece eksiğini al") ve kayıtlı reçete uygulamasıdır.
+**ROUGE**, Expo (React Native + TypeScript) ile geliştirilmiş, **Android ve iOS** uyumlu, koyu bordo lüks estetiğe sahip bir makyaj görünümü analiz, cilt alt tonu / renk paleti keşfi, makyaj çantası envanter eşleştirme ("sadece eksiğini al") ve kayıtlı reçete uygulamasıdır.
 
-- **Marka Kimliği:** `ROUGE` (aralıklı serif logo başlığı `R   O   U   G   E`, özel bordo/şampanya ikon ve açılış ekranı)
+- **Marka Kimliği:** `ROUGE` (aralıklı serif logo başlığı `R   O   U   G   E`, özel bordo/altın fırça uygulama ikonu ve açılış ekranı)
 - **Paket / Bundle ID:** `com.rouge.app` (`slug`: `rouge`)
 - **EAS Yapılandırması:** `owner`: `gizemm04`, `extra.eas.projectId`: `28b4bf17-1d50-40c1-8eb0-aad265fae2fb`
 - **APK Üretim Profili (`eas.json`):** Proje kök dizininde (`package.json` ile aynı klasörde) yer alır; `development`, `preview` ve `production` profillerinin **tamamında** `"android": { "buildType": "apk" }` tanımlıdır.
@@ -12,7 +12,7 @@
 - **Dil Desteği:** İngilizce (`en`, varsayılan), Türkçe (`tr`) ve 11 yaygın küresel dil olmak üzere toplam **13 dil** desteklenir:
   - English (`en`), Türkçe (`tr`), Deutsch (`de`), Français (`fr`), Español (`es`), Italiano (`it`), Nederlands (`nl`), Svenska (`sv`), Norsk (`nb`), Dansk (`da`), 日本語 (`ja`), 한국어 (`ko`), Português (`pt`).
   - Ayarlar ve dil seçici ekranlarında kullanıcı dostu yerel dil adları ve ülke/bölge etiketleri gösterilir; teknik sınıflandırma ifadeleri yer almaz.
-  - Kaydedilen tüm analizler ham çevrilmiş metin yerine yapılandırılmış anahtarlarla saklandığı için dil değiştirildiğinde geçmiş reçete ve imza paletler de anında yeni dile çevrilir.
+  - Kaydedilen tüm analizler ham çevrilmiş metin yerine yapılandırılmış anahtarlarla saklandığı için dil değiştirildiğinde geçmiş reçete ve renk paletleri de anında yeni dile çevrilir.
 
 ---
 
@@ -25,7 +25,7 @@
 | **Kart Yüzeyi** | `#2D0E18` (`rgba(229,187,173,0.16)` kenarlık) | Çanta özeti, ürün kartları, kayıtlı reçeteler ve ayar kartları |
 | **Gömülü Giriş Kutusu** | `#220912` (`rgba(229,187,173,0.22)` kenarlık) | Virgülle ürün ekleme alanı ve modal metin girişleri |
 | **Ana CTA Butonu** | `#F5E1D3` → `#E9C5B2` → `#DAA792` (metin `#220912`) | `Galeriden seç`, `Kamerayla Çek (Etiket Oku)` ve ana onay butonları |
-| **İkincil CTA Butonu** | `rgba(52,18,29,0.85)` (`rgba(232,195,182,0.34)` kenarlık, metin `#FAF2EE`) | `Fotoğraf çek`, `Selfie çek`, `+ Çantama Ekle` |
+| **İkincil CTA Butonu** | `rgba(52,18,29,0.85)` (`rgba(232,195,182,0.34)` kenarlık, metin `#FAF2EE`) | `Fotoğraf çek`, `Selfie çek`, `Galeriden Seç` (Çantam), `+ Çantama Ekle` |
 | **Segment Geçiş Çubuğu** | Zemin `#290C16`, aktif hap `#FBF4EC` (`#220912` metin), pasif `#C9A7A2` | `Görünümden analiz` / `Bana ne yakışır?` geçişi |
 | **Alt Gezinme Çubuğu** | Kapsül `#220911`, aktif sekme `#471928` | `Analiz et`, `Çantam`, `Kaydedilenler` |
 | **Marka & Metin Renkleri** | Marka `#F0D7C9`, ana metin `#FAF2EE`, ikincil `#B99492`, soluk `#8C6669` | Başlıklar, alt açıklamalar ve ipuçları |
@@ -45,14 +45,14 @@ Tüm onay ve uyarı diyaloglarında sistem `Alert.alert` yerine koyu bordo tasar
 |---|---|
 | **Ayarlar (`⚙`)** | Dil seçimi, tercihler, örnek önizleme ve veri yönetimi bulunan `SettingsScreen` ekranını açar. |
 | **Segment: `Görünümden analiz`** | Ayna kartını makyaj görünümü çözümleme modunda tutar ve alt çanta özet kartını gösterir. |
-| **Segment: `Bana ne yakışır?`** | Ekranı cilt alt tonu ve imza palet analiz moduna geçirir. |
+| **Segment: `Bana ne yakışır?`** | Ekranı cilt alt tonu ve renk paleti analiz moduna geçirir. |
 | **`Galeriden seç` (Şampanya Ana Buton)** | Fotoğraf galerisi iznini ister (`expo-image-picker`), seçilen makyaj fotoğrafını yerel piksel motoruyla analiz eder ve `LookResultScreen` ekranını açar. İzin verilmezse `ConfirmSheetModal` üzerinden örnek görünüm önizlemesi seçeneği sunar. |
 | **`Fotoğraf çek` (Koyu Bordo Buton)** | Kamerayı açar, çekilen fotoğrafın renk/bitiş değerlerini çözümler ve `LookResultScreen` ekranına geçer. Kamera kullanılamıyorsa veya izin reddedilirse galeri/örnek seçeneklerini içeren onay kartını açar. |
 | **Alt Çanta Kartı (`+ Ekle` / `Düzenle`)** | Doğrudan `Çantam` sekmesine yönlendirir; çanta doluysa mevcut ürün sayısını ve hızlı düzenleme erişimini gösterir. |
 | **Alt Sekmeler (`Analiz et` / `Çantam` / `Kaydedilenler`)** | İlgili ana sekmeler arasında anlık geçiş yapar. |
 
 ### 3.2. Analiz Et — Bana Ne Yakışır? (`AnalyzeScreen`, `undertone` modu)
-Başlık *"Cilt alt tonunu keşfet, imza paletini bul."* olarak güncellenir; kemerli ayna kartı içinde güneş ikonu, *"Gün ışığında bir fotoğrafını yükle"* başlığı ve alt ton / kontrast / imza palet açıklaması görünür.
+Başlık *"Cilt alt tonunu keşfet, renk paletini bul."* olarak güncellenir; kemerli ayna kartı içinde güneş ikonu, *"Gün ışığında bir fotoğrafını yükle"* başlığı ve alt ton / kontrast / ruj, allık, kontür ve far paleti açıklaması görünür.
 
 | Buton / Kontrol | Tıklanınca Ne Olur? |
 |---|---|
@@ -72,16 +72,17 @@ Fotoğraftan çıkarılan gerçek renk paleti (5 HEX tonu), genel bitiş stili, 
 | **`Reçeteyi Kaydet` (Alt Ana Buton)** | Görünümü `Kaydedilenler` listesine kaydeder (zaten kayıtlıysa kaldırır). |
 | **`Yeni Fotoğraf Analiz Et`** | Kullanıcıyı `Analiz et` ekranına geri götürür. |
 
-### 3.4. İmza Palet / Cilt Alt Tonu Sonucu (`UndertoneResultScreen`)
-Tespit edilen cilt alt tonu (`Sıcak` / `Soğuk` / `Nötr` / `Zeytin`), kontrast düzeyi (`Düşük` / `Orta` / `Yüksek`), renk mevsimi, en yakışan metaller, kaçınılması gereken tonlar, çanta uyum oranı ve Ruj / Allık / Far için 4'er renkli imza paletleri gösterir.
+### 3.4. Renk Paletim / Cilt Alt Tonu Sonucu (`UndertoneResultScreen`)
+Tespit edilen cilt alt tonu (`Sıcak` / `Soğuk` / `Nötr` / `Zeytin`), kontrast düzeyi (`Düşük` / `Orta` / `Yüksek`), renk mevsimi, en yakışan metaller, kaçınılması gereken tonlar, çanta uyum oranı ve kategori filtreleriyle (`Tümü` / `Ruj Paleti` / `Allık Paleti` / `Kontür Paleti` / `Far Paleti`) her kategori için 4'er renkli paletler gösterir.
 
 | Buton / Kontrol | Tıklanınca Ne Olur? |
 |---|---|
 | **Geri (`<`)** | Önceki ekrana döner. |
-| **Yer İmi (`Kaydet` / `Kayıttan çıkar`)** | İmza paleti `Kaydedilenler` listesine ekler veya çıkarır. |
-| **Renk Kartları (Ruj / Allık / Far)** | İlgili tonu seçili hale getirir; altında bitiş tipini, uygulama ipucunu, HEX kodunu ve tek dokunuşluk **`+ Çantama Ekle`** butonunu açar. |
-| **Seçili Kartta `+ Çantama Ekle`** | Seçili imza tonunu önerilen kategori ve bitişiyle çantaya kaydeder; çanta uyum oranı anında yeniden hesaplanır. |
-| **`Paleti Kaydet`** | İmza paleti `Kaydedilenler` listesine kaydeder veya çıkarır. |
+| **Yer İmi (`Kaydet` / `Kayıttan çıkar`)** | Renk paletini `Kaydedilenler` listesine ekler veya çıkarır. |
+| **Kategori Filtreleri (`Tümü` / `Ruj Paleti` / `Allık Paleti` / `Kontür Paleti` / `Far Paleti`)** | Palet gruplarını kategoriye göre süzer veya tümünü birlikte gösterir. |
+| **Renk Kartları (Ruj / Allık / Kontür / Far)** | İlgili tonu seçili hale getirir; altında bitiş tipini, uygulama ipucunu, HEX kodunu ve tek dokunuşluk **`+ Çantama Ekle`** butonunu açar. |
+| **Seçili Kartta `+ Çantama Ekle`** | Seçili palet tonunu önerilen kategori ve bitişiyle çantaya kaydeder; çanta uyum oranı anında yeniden hesaplanır. |
+| **`Paleti Kaydet`** | Renk paletini `Kaydedilenler` listesine kaydeder veya çıkarır. |
 
 ### 3.5. Makyaj Çantam (`BagScreen`)
 Başlık *"Makyaj Çantam"* ve açıklama *"Evdeki ürünlerini ekle; analizlerde elindekileri tanıyıp gereksiz alışverişi önleyelim."* şeklinde yer alır.
@@ -89,6 +90,7 @@ Başlık *"Makyaj Çantam"* ve açıklama *"Evdeki ürünlerini ekle; analizlerd
 | Buton / Kontrol | Tıklanınca Ne Olur? |
 |---|---|
 | **`Kamerayla Çek (Etiket Oku)`** | Kamerayı açıp ürün etiketi/ambalajı fotoğrafı alır, baskın pigment rengini çıkarır ve düzenlenebilir **`LabelScanModal`** ürün onay kartını açar. |
+| **`Galeriden Seç`** | Fotoğraf galerisinden ürün veya etiket fotoğrafı seçtirir, baskın rengi çıkarıp **`LabelScanModal`** onay kartını açar. İzin verilmezse `ConfirmSheetModal` üzerinden Ayarlar'a gitme veya manuel ekleme seçeneği sunar. |
 | **Metin Girişi (`Örn: Maybelline Fit Me 110...`)** | Virgülle, noktalı virgülle veya satır sonuyla birden fazla ürün adı girmeye izin verir. |
 | **`+ Çantama Ekle`** | Girilen ürünleri ayrıştırır, çok dilli anahtar kelimelere göre kategori/bitiş/renk tonu atar, mükerrerleri ayıklayarak çantaya ekler. |
 | **Kategori Filtreleri** | Ürünler eklendikten sonra listeyi kategoriye göre filtreler (`Tümü`, `Ten`, `Allık`, `Far`, `Göz`, `Dudak`, `Kontür/Aydınlatıcı`, `Diğer`). |
@@ -100,7 +102,7 @@ Başlık *"Kaydedilenler"* ve açıklama *"Kaydettiğin makyaj reçetelerine ve 
 
 | Buton / Kontrol | Tıklanınca Ne Olur? |
 |---|---|
-| **Filtre Hapları (`Tümü` / `Görünüm Reçeteleri` / `İmza Paletler`)** | Kayıtları türüne göre süzer. |
+| **Filtre Hapları (`Tümü` / `Görünüm Reçeteleri` / `Renk Paletim`)** | Kayıtları türüne göre süzer. |
 | **Kayıtlı Kart** | İlgili `LookResultScreen` veya `UndertoneResultScreen` detay ekranını güncel çanta eşleşmesiyle ve aktif dilde yeniden açar. |
 | **Sil / Yer İmi Kaldır Butonu** | `ConfirmSheetModal` onayıyla kaydı kalıcı olarak kaldırır. |
 
@@ -109,11 +111,11 @@ Başlık *"Kaydedilenler"* ve açıklama *"Kaydettiğin makyaj reçetelerine ve 
 | Buton / Kontrol | Tıklanınca Ne Olur? |
 |---|---|
 | **Geri (`<`)** | Önceki aktif sekmeye döner. |
-| **Dil Seçimi Satırı** | 13 dili (Türkçe ve 12 küresel dil) bayrak, yerel ad ve bölge bilgisiyle gösteren arama destekli `LanguagePickerModal` penceresini açar. Seçilen dil anında tüm uygulamaya uygulanır ve cihazda saklanır. |
+| **Dil Seçimi Satırı** | 13 dili (İngilizce varsayılan, Türkçe ve 11 küresel dil) bayrak, yerel ad ve bölge bilgisiyle gösteren arama destekli `LanguagePickerModal` penceresini açar. Seçilen dil anında tüm uygulamaya uygulanır ve cihazda saklanır. |
 | **Haptik Geri Bildirim Anahtarı** | Dokunma titreşimlerini (`expo-haptics`) açıp kapatır. |
 | **Otomatik Çanta Eşleştirme Anahtarı** | Analiz sonuçlarında çantadaki ürünlerle otomatik eşleşme kontrolünü açıp kapatır. |
 | **Örnek Görünüm Önizleme** | Kamera veya galeri kullanmadan yerleşik bir örnek makyaj reçetesi açar (tasarım ve çeviri testi için). |
-| **Örnek İmza Palet Önizleme** | Yerleşik bir örnek cilt alt tonu / imza palet sonucu açar. |
+| **Örnek Renk Paletimi Önizle** | Yerleşik bir örnek cilt alt tonu / renk paleti sonucu açar. |
 | **Çantamı Temizle** | `ConfirmSheetModal` onayıyla kayıtlı tüm makyaj çantası ürünlerini siler. |
 | **Kaydedilenleri Temizle** | `ConfirmSheetModal` onayıyla kaydedilen tüm reçete ve paletleri siler. |
 

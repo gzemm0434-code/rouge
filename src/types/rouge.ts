@@ -65,7 +65,11 @@ export type ShadeKey =
   | 'shade_lip_honey_nude'
   | 'shade_glow_champagne'
   | 'shade_glow_pearl'
-  | 'shade_glow_gold';
+  | 'shade_glow_gold'
+  | 'shade_contour_cool_ash'
+  | 'shade_contour_soft_taupe'
+  | 'shade_contour_warm_sculpt'
+  | 'shade_contour_deep_sculpt';
 
 export type TipKey =
   | 'tip_base_dewy'
@@ -80,7 +84,8 @@ export type TipKey =
   | 'tip_glow_points'
   | 'tip_swatch_lip'
   | 'tip_swatch_blush'
-  | 'tip_swatch_eye';
+  | 'tip_swatch_eye'
+  | 'tip_swatch_contour';
 
 export type MetalKey = 'gold' | 'rose_gold' | 'silver' | 'white_gold' | 'champagne_gold' | 'antique_bronze';
 
@@ -152,6 +157,7 @@ export interface UndertoneAnalysisResult {
   lipPalette: PaletteSwatch[];
   blushPalette: PaletteSwatch[];
   eyeshadowPalette: PaletteSwatch[];
+  contourPalette: PaletteSwatch[];
 }
 
 export type SavedEntry = LookAnalysisResult | UndertoneAnalysisResult;

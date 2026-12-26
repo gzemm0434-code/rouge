@@ -213,6 +213,7 @@ function buildPaletteForUndertone(undertone: UndertoneType, contrast: ContrastLe
   lipPalette: PaletteSwatch[];
   blushPalette: PaletteSwatch[];
   eyeshadowPalette: PaletteSwatch[];
+  contourPalette: PaletteSwatch[];
 } {
   if (undertone === 'warm') {
     return {
@@ -236,6 +237,12 @@ function buildPaletteForUndertone(undertone: UndertoneType, contrast: ContrastLe
         { id: 'w-ey-2', category: 'eyeshadow', finish: 'shimmer', colorHex: '#9C6C48', shadeKey: 'shade_eye_bronze', tipKey: 'tip_swatch_eye' },
         { id: 'w-ey-3', category: 'eyeshadow', finish: 'velvet', colorHex: '#6F4B3E', shadeKey: 'shade_eye_cocoa', tipKey: 'tip_swatch_eye' },
         { id: 'w-ey-4', category: 'eye_liner_mascara', finish: 'matte', colorHex: '#3B241E', shadeKey: 'shade_liner_espresso', tipKey: 'tip_liner_tightline' },
+      ],
+      contourPalette: [
+        { id: 'w-ct-1', category: 'highlighter_bronzer', finish: 'matte', colorHex: '#8F6F5B', shadeKey: 'shade_contour_warm_sculpt', tipKey: 'tip_swatch_contour' },
+        { id: 'w-ct-2', category: 'highlighter_bronzer', finish: 'velvet', colorHex: '#967D70', shadeKey: 'shade_contour_soft_taupe', tipKey: 'tip_swatch_contour' },
+        { id: 'w-ct-3', category: 'highlighter_bronzer', finish: 'matte', colorHex: '#6D4E3D', shadeKey: 'shade_contour_deep_sculpt', tipKey: 'tip_swatch_contour' },
+        { id: 'w-ct-4', category: 'highlighter_bronzer', finish: 'matte', colorHex: '#A39389', shadeKey: 'shade_contour_cool_ash', tipKey: 'tip_swatch_contour' },
       ],
     };
   }
@@ -263,6 +270,12 @@ function buildPaletteForUndertone(undertone: UndertoneType, contrast: ContrastLe
         { id: 'c-ey-3', category: 'eyeshadow', finish: 'velvet', colorHex: '#5E3849', shadeKey: 'shade_eye_plum', tipKey: 'tip_swatch_eye' },
         { id: 'c-ey-4', category: 'eyeshadow', finish: 'matte', colorHex: '#4E4F59', shadeKey: 'shade_eye_slate', tipKey: 'tip_swatch_eye' },
       ],
+      contourPalette: [
+        { id: 'c-ct-1', category: 'highlighter_bronzer', finish: 'matte', colorHex: '#9D8D86', shadeKey: 'shade_contour_cool_ash', tipKey: 'tip_swatch_contour' },
+        { id: 'c-ct-2', category: 'highlighter_bronzer', finish: 'matte', colorHex: '#8F7A72', shadeKey: 'shade_contour_soft_taupe', tipKey: 'tip_swatch_contour' },
+        { id: 'c-ct-3', category: 'highlighter_bronzer', finish: 'velvet', colorHex: '#644A42', shadeKey: 'shade_contour_deep_sculpt', tipKey: 'tip_swatch_contour' },
+        { id: 'c-ct-4', category: 'highlighter_bronzer', finish: 'velvet', colorHex: '#836455', shadeKey: 'shade_contour_warm_sculpt', tipKey: 'tip_swatch_contour' },
+      ],
     };
   }
 
@@ -289,6 +302,12 @@ function buildPaletteForUndertone(undertone: UndertoneType, contrast: ContrastLe
         { id: 'o-ey-3', category: 'eyeshadow', finish: 'velvet', colorHex: '#5B3942', shadeKey: 'shade_eye_plum', tipKey: 'tip_swatch_eye' },
         { id: 'o-ey-4', category: 'eye_liner_mascara', finish: 'matte', colorHex: '#3A231E', shadeKey: 'shade_liner_espresso', tipKey: 'tip_liner_tightline' },
       ],
+      contourPalette: [
+        { id: 'o-ct-1', category: 'highlighter_bronzer', finish: 'matte', colorHex: '#8E7B6E', shadeKey: 'shade_contour_soft_taupe', tipKey: 'tip_swatch_contour' },
+        { id: 'o-ct-2', category: 'highlighter_bronzer', finish: 'matte', colorHex: '#95887D', shadeKey: 'shade_contour_cool_ash', tipKey: 'tip_swatch_contour' },
+        { id: 'o-ct-3', category: 'highlighter_bronzer', finish: 'velvet', colorHex: '#7A5C48', shadeKey: 'shade_contour_warm_sculpt', tipKey: 'tip_swatch_contour' },
+        { id: 'o-ct-4', category: 'highlighter_bronzer', finish: 'matte', colorHex: '#5D4336', shadeKey: 'shade_contour_deep_sculpt', tipKey: 'tip_swatch_contour' },
+      ],
     };
   }
 
@@ -313,6 +332,12 @@ function buildPaletteForUndertone(undertone: UndertoneType, contrast: ContrastLe
       { id: 'n-ey-2', category: 'eyeshadow', finish: 'matte', colorHex: '#8E756B', shadeKey: 'shade_eye_taupe', tipKey: 'tip_swatch_eye' },
       { id: 'n-ey-3', category: 'eyeshadow', finish: 'velvet', colorHex: '#6A4741', shadeKey: 'shade_eye_cocoa', tipKey: 'tip_swatch_eye' },
       { id: 'n-ey-4', category: 'eyeshadow', finish: 'shimmer', colorHex: '#9C735B', shadeKey: 'shade_eye_bronze', tipKey: 'tip_swatch_eye' },
+    ],
+    contourPalette: [
+      { id: 'n-ct-1', category: 'highlighter_bronzer', finish: 'matte', colorHex: '#917A6E', shadeKey: 'shade_contour_soft_taupe', tipKey: 'tip_swatch_contour' },
+      { id: 'n-ct-2', category: 'highlighter_bronzer', finish: 'matte', colorHex: '#9B8C84', shadeKey: 'shade_contour_cool_ash', tipKey: 'tip_swatch_contour' },
+      { id: 'n-ct-3', category: 'highlighter_bronzer', finish: 'velvet', colorHex: '#836250', shadeKey: 'shade_contour_warm_sculpt', tipKey: 'tip_swatch_contour' },
+      { id: 'n-ct-4', category: 'highlighter_bronzer', finish: 'matte', colorHex: '#614539', shadeKey: 'shade_contour_deep_sculpt', tipKey: 'tip_swatch_contour' },
     ],
   };
 }

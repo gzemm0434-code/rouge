@@ -416,6 +416,64 @@ export const PRODUCT_ALTERNATIVES: Record<ShadeKey, [ProductAlternative, Product
       tierHint: 'luxe',
     },
   ],
+
+  // Contour
+  shade_contour_cool_ash: [
+    {
+      brand: 'Too Cool For School',
+      productName: 'Artclass by Rodin Shading',
+      shade: '01 Classic',
+      tierHint: 'everyday',
+    },
+    {
+      brand: 'Fenty Beauty',
+      productName: 'Match Stix Matte Contour Skinstick',
+      shade: 'Amber',
+      tierHint: 'luxe',
+    },
+  ],
+  shade_contour_soft_taupe: [
+    {
+      brand: 'e.l.f. Cosmetics',
+      productName: 'Halo Glow Contour Beauty Wand',
+      shade: 'Fair/Light',
+      tierHint: 'everyday',
+    },
+    {
+      brand: 'Kevyn Aucoin',
+      productName: 'The Sculpting Powder',
+      shade: 'Medium',
+      tierHint: 'luxe',
+    },
+  ],
+  shade_contour_warm_sculpt: [
+    {
+      brand: 'NYX Professional Makeup',
+      productName: 'Wonder Stick Dual-Ended Cream Contour',
+      shade: 'Medium',
+      tierHint: 'everyday',
+    },
+    {
+      brand: 'Charlotte Tilbury',
+      productName: 'Hollywood Contour Wand',
+      shade: 'Fair-Medium',
+      tierHint: 'luxe',
+    },
+  ],
+  shade_contour_deep_sculpt: [
+    {
+      brand: 'e.l.f. Cosmetics',
+      productName: 'Halo Glow Contour Beauty Wand',
+      shade: 'Deep/Rich',
+      tierHint: 'everyday',
+    },
+    {
+      brand: 'Fenty Beauty',
+      productName: 'Match Stix Matte Contour Skinstick',
+      shade: 'Espresso',
+      tierHint: 'luxe',
+    },
+  ],
 };
 
 export function formatAlternativeLabel(alt: ProductAlternative): string {

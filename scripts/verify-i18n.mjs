@@ -300,6 +300,30 @@ if (
 ) {
   fail(`tr.ts brand_disclaimer mismatch: got '${dicts.tr?.brand_disclaimer}'`);
 }
+if (dicts.tr?.saved_filter_palettes !== 'Renk Paletim') {
+  fail(`tr.ts saved_filter_palettes must be 'Renk Paletim', got '${dicts.tr?.saved_filter_palettes}'`);
+}
+if (dicts.tr?.undertone_result_title !== 'Renk Paletim') {
+  fail(`tr.ts undertone_result_title must be 'Renk Paletim', got '${dicts.tr?.undertone_result_title}'`);
+}
+if (dicts.en?.undertone_result_title !== 'My Color Palette') {
+  fail(`en.ts undertone_result_title must be 'My Color Palette', got '${dicts.en?.undertone_result_title}'`);
+}
+if (!dicts.tr?.palette_contour || !dicts.en?.palette_contour) {
+  fail('Missing palette_contour translation in tr.ts or en.ts');
+}
+if (!dicts.tr?.bag_gallery_btn || !dicts.en?.bag_gallery_btn) {
+  fail('Missing bag_gallery_btn translation in tr.ts or en.ts');
+}
+for (const [loc, re] of [
+  ['tr', /imza\s+palet/i],
+  ['en', /signature\s+palette/i],
+]) {
+  const joined = Object.values(dicts[loc] ?? {}).join('\n');
+  if (re.test(joined)) {
+    fail(`${loc}.ts still contains outdated palette label matching ${re}`);
+  }
+}
 
 // 8. Assets exist
 for (const asset of ['icon.png', 'adaptive-icon.png', 'splash-icon.png', 'favicon.png']) {

@@ -51,6 +51,8 @@ const CATEGORY_KEYWORDS: Array<{ category: MakeupCategory; words: string[]; defa
       'highlighter', 'aydınlatıcı', 'aydinlatici', 'bronzer', 'kontür', 'kontur', 'contour',
       'illuminante', 'iluminador', 'bronzing', 'ハイライト', '하이라이터', '브론저', 'hoola',
       'flawless filter', 'liquid luminizer', 'mineralize skinfinish', 'butter bronzer',
+      'match stix', 'sculpting powder', 'artclass', 'rodin shading', 'contour wand',
+      'wonder stick', 'sculpt stick', 'シェーディング', '쉐딩', '컨투어',
     ],
     defaultHex: '#D8B28E',
   },

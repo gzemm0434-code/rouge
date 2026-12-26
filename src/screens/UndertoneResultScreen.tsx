@@ -23,6 +23,8 @@ interface UndertoneResultScreenProps {
   onShowToast: (msg: string) => void;
 }
 
+type PaletteFilter = 'all' | 'lip' | 'blush' | 'contour' | 'eyeshadow';
+
 export const UndertoneResultScreen: React.FC<UndertoneResultScreenProps> = ({
   result,
   onBack,
@@ -32,13 +34,16 @@ export const UndertoneResultScreen: React.FC<UndertoneResultScreenProps> = ({
   const { bagItems, addBagItems, isEntrySaved, toggleSaveEntry, triggerHaptic } =
     useRouge();
   const insets = useSafeAreaInsets();
+  const contourPalette = result.contourPalette ?? [];
   const [selectedSwatch, setSelectedSwatch] = useState<PaletteSwatch | null>(
     result.lipPalette[0] ?? null
   );
+  const [paletteFilter, setPaletteFilter] = useState<PaletteFilter>('all');
   const [imgError, setImgError] = useState(false);
 
   useEffect(() => {
     setSelectedSwatch(result.lipPalette[0] ?? null);
+    setPaletteFilter('all');
     setImgError(false);
   }, [result.id]);
 
@@ -75,6 +80,16 @@ export const UndertoneResultScreen: React.FC<UndertoneResultScreenProps> = ({
       onShowToast(t('bag_duplicate_toast'));
     }
   };
+
+  const categoryFilters: Array<{ key: PaletteFilter; label: string }> = [
+    { key: 'all', label: t('common_all') },
+    { key: 'lip', label: t('palette_lips') },
+    { key: 'blush', label: t('palette_blush') },
+    ...(contourPalette.length > 0
+      ? [{ key: 'contour' as const, label: t('palette_contour') }]
+      : []),
+    { key: 'eyeshadow', label: t('palette_eyeshadow') },
+  ];
 
   const renderPaletteGroup = (title: string, items: PaletteSwatch[]) => (
     <View style={styles.groupCard}>
@@ -267,9 +282,47 @@ export const UndertoneResultScreen: React.FC<UndertoneResultScreenProps> = ({
           </View>
         ) : null}
 
-        {renderPaletteGroup(t('palette_lips'), result.lipPalette)}
-        {renderPaletteGroup(t('palette_blush'), result.blushPalette)}
-        {renderPaletteGroup(t('palette_eyeshadow'), result.eyeshadowPalette)}
+        {/* Palette Category Filter Pills */}
+        <View style={styles.filterRow}>
+          {categoryFilters.map((pill) => {
+            const active = paletteFilter === pill.key;
+            return (
+              <Pressable
+                key={pill.key}
+                onPress={() => {
+                  triggerHaptic('light');
+                  setPaletteFilter(pill.key);
+                }}
+                style={[styles.filterPill, active && styles.filterPillActive]}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+              >
+                <Text
+                  style={[
+                    styles.filterPillText,
+                    active && styles.filterPillTextActive,
+                  ]}
+                >
+                  {pill.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        {paletteFilter === 'all' || paletteFilter === 'lip'
+          ? renderPaletteGroup(t('palette_lips'), result.lipPalette)
+          : null}
+        {paletteFilter === 'all' || paletteFilter === 'blush'
+          ? renderPaletteGroup(t('palette_blush'), result.blushPalette)
+          : null}
+        {contourPalette.length > 0 &&
+        (paletteFilter === 'all' || paletteFilter === 'contour')
+          ? renderPaletteGroup(t('palette_contour'), contourPalette)
+          : null}
+        {paletteFilter === 'all' || paletteFilter === 'eyeshadow'
+          ? renderPaletteGroup(t('palette_eyeshadow'), result.eyeshadowPalette)
+          : null}
 
         <View style={styles.footer}>
           <GradientButton
@@ -522,6 +575,33 @@ const styles = StyleSheet.create({
     fontFamily: FONTS.sansSemiBold,
     fontSize: 12.5,
     color: COLORS.ctaStart,
+  },
+  filterRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 14,
+  },
+  filterPill: {
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    borderRadius: 999,
+    backgroundColor: COLORS.cardBg,
+    borderWidth: 1,
+    borderColor: COLORS.cardBorder,
+  },
+  filterPillActive: {
+    backgroundColor: COLORS.segmentActiveBg,
+    borderColor: COLORS.segmentActiveBg,
+  },
+  filterPillText: {
+    fontFamily: FONTS.sansMedium,
+    fontSize: 12.5,
+    color: COLORS.textSecondary,
+  },
+  filterPillTextActive: {
+    fontFamily: FONTS.sansSemiBold,
+    color: COLORS.segmentActiveText,
   },
   groupCard: {
     backgroundColor: COLORS.cardBg,
